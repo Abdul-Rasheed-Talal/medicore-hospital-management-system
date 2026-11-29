@@ -4,10 +4,9 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft — not yet approved by the owner. The statuses, conflict
+**Status**: APPROVED 2026-11-29 by the owner. All open questions OQ-001–OQ-007 are resolved (see Decisions D-09–D-15 below). The statuses, conflict
 rules, and patient link below follow the Master Plan and the already
-approved Spec 001 (patient identity); everything else that needs a choice
-is listed under "Open Questions" and must be decided before implementation.
+approved Spec 001 (patient identity).
 
 **Input**: Master Plan v1.0 (22 November 2026, draft planning baseline), §4 P0
 appointment scheduling, §6 M04, §7 WF-01 / WF-02, §8 FR-008 / FR-009 /
@@ -198,7 +197,7 @@ are terminal states.
 
 - What happens when two Receptionists book the same provider slot at the same time? The database constraint/transaction refuses the second write; only one appointment is created (the conflict check must not rely on the UI alone).
 - What happens when an appointment is created for a provider who is later deactivated (Spec 003)? Existing appointments keep their provider link; no new appointment may select that provider.
-- What happens when a patient record is merged (Spec 001) after appointments were booked? The appointments keep pointing at the surviving (kept) patient record — the merge handling for linked appointments is decided by the merge implementation, not here; see Open Question OQ-007.
+- What happens when a patient record is merged (Spec 001) after appointments were booked? The appointments re-point to the surviving (kept) patient record, with an audit event (D-15).
 - What happens when an appointment's date arrives and nobody marks it No-show? Whether No-show is set manually or automatically after the time passes is Open Question OQ-004.
 - What happens when a patient arrives early or late? The check-in time window (how early, how late) is Open Question OQ-003.
 - What happens when a Doctor tries to create an appointment? In v1, creation is Receptionist/Admin work; whether Doctors may create follow-up appointments is Open Question OQ-002.
@@ -305,8 +304,7 @@ workflows need, when those features are specified.
 
 Required: patient (existing record, via MRN `MC-YYYY-NNNNNN`), provider
 (Doctor-role staff profile, Spec 003), date/time start, visit type (Spec
-003). Optional: reason for visit (free text), duration (until OQ-001 is
-decided, the field exists and is entered per appointment). System fields:
+003). Optional: reason for visit (free text), duration (30-minute default, editable per appointment — D-09). System fields:
 status (Scheduled / Arrived / Completed / Cancelled / No-show), department
 (derived from the provider), cancellation reason (required when status is
 Cancelled), arrival timestamp, created-by, created-at, updated-at.
@@ -338,19 +336,25 @@ an Open Question.
 6. **D-06 — An appointment requires a registered patient.** Source: Master Plan §7 WF-01 steps 2–4 (search, register if no match, then create the appointment). Rationale: the appointment links to patient identity; booking an unregistered person would recreate the duplicate-identity problem Spec 001 exists to prevent.
 7. **D-07 — An appointment marked Completed does not mean clinical documentation is complete.** Source: Master Plan §7 WF-02 ("a completed appointment does not itself mean clinical documentation is complete") and §7.1 (appointment vs. encounter are distinct records). Rationale: the encounter feature owns clinical completeness; this feature only closes the scheduling state.
 8. **D-08 — Front desk owns booking: Receptionist and Admin create, reschedule, cancel, and check in; Doctors act only on their own appointments.** Source: Master Plan §5 (Reception manages appointments; Doctor reviews assigned patients). Rationale: booking is a front-desk job; a Doctor's appointment actions are limited to their own schedule so one clinician cannot alter another's day.
+9. **D-09 — Default appointment duration is 30 minutes, editable per appointment; visit types carry no duration in v1.** Resolves OQ-001, approved 2026-11-29. Rationale: a fixed default keeps the conflict interval simple and the booking UI fast; per-appointment override covers longer visits without complicating the visit-type catalog.
+10. **D-10 — Doctors may NOT create follow-up appointments in v1; creation is Receptionist/Admin only.** Resolves OQ-002, approved 2026-11-29. Rationale: keeps booking as front-desk work (D-08); a clinician who wants a follow-up asks the front desk, the same as any other booking.
+11. **D-11 — Check-in window is 30 minutes before to 30 minutes after the appointment start; check-in outside it is refused.** Resolves OQ-003, approved 2026-11-29. Rationale: generous enough for early arrivals and short delays, strict enough that a badly late patient is rebooked rather than squeezing into another slot.
+12. **D-12 — No-show is marked manually by Receptionist/Admin at the end of the day; no automatic transition in v1.** Resolves OQ-004, approved 2026-11-29. Rationale: a human confirms who actually did not come; automation would risk marking patients who arrived but were never checked in.
+13. **D-13 — No department-only appointments in v1; a named provider is always required.** Resolves OQ-005, approved 2026-11-29. Rationale: the schedule is built per provider (conflict rule D-03, daily schedule US5); a department-only booking has no owner and no slot to check.
+14. **D-14 — Fixed 30-minute slots aligned to :00/:30.** Resolves OQ-006, approved 2026-11-29. Rationale: matches the 30-minute default duration (D-09), so appointments tile cleanly onto the day with no partial overlaps to reason about.
+15. **D-15 — On patient merge, the losing record's appointments re-point to the surviving record, with an audit event.** Resolves OQ-007, approved 2026-11-29. Rationale: appointments belong to the person, not the duplicate record; re-pointing preserves history, and the audit event makes the move reviewable. The merge itself stays Admin-only (Spec 001).
 
 ## Open Questions
 
-Genuinely undecided — do not guess; each needs an owner decision before
-the implementation that depends on it.
+All resolved 2026-11-29 (owner approval) — recorded as Decisions D-09–D-15 above.
 
-- **OQ-001 — Appointment duration: what is the default length, and do visit types define it?** Undecided. The conflict rule needs an interval (start + duration) to judge overlap, so a duration must exist per appointment — whether it is a fixed default (e.g. 30 minutes), entered per appointment, or defined on the visit type (Spec 003) is undecided.
-- **OQ-002 — May Doctors create follow-up appointments?** Undecided. In v1 only Receptionist/Admin create appointments; a clinician booking a follow-up during a consultation is a plausible workflow the Master Plan does not settle.
-- **OQ-003 — Check-in window: how early before (and how late after) the appointment time may a patient check in?** Undecided. Affects whether early arrivals can be checked in and when a late arrival is refused or treated as a no-show.
-- **OQ-004 — No-show: who marks it, and when — manually at the end of the day, or automatically once the appointment time has passed?** Undecided. The spec provides manual marking by Receptionist/Admin; any automatic transition is not decided.
-- **OQ-005 — Department-only appointments: may an appointment be booked against a department with no named provider?** Undecided. Master Plan M04 says "provider/department", which does not settle whether a provider is always required.
-- **OQ-006 — Scheduling granularity: free start-time entry, or fixed slots (e.g. every 15/30 minutes)?** Undecided. Affects the booking UI and the conflict check's edge behaviour.
-- **OQ-007 — Patient merge: when two patient records are merged (Spec 001, Admin-only), what happens to the losing record's appointments?** Undecided. The appointments must end up on the surviving record, but the exact handling (re-point, cancel, or block the merge while appointments exist) is not decided here or in Spec 001.
+- **OQ-001 — Appointment duration: what is the default length, and do visit types define it?** RESOLVED (D-09): 30-minute default, editable per appointment; visit types carry no duration in v1.
+- **OQ-002 — May Doctors create follow-up appointments?** RESOLVED (D-10): No in v1; Receptionist/Admin only.
+- **OQ-003 — Check-in window: how early before (and how late after) the appointment time may a patient check in?** RESOLVED (D-11): 30 minutes before to 30 minutes after start; refused outside it.
+- **OQ-004 — No-show: who marks it, and when — manually at the end of the day, or automatically once the appointment time has passed?** RESOLVED (D-12): marked manually by Receptionist/Admin at end of day; no automation in v1.
+- **OQ-005 — Department-only appointments: may an appointment be booked against a department with no named provider?** RESOLVED (D-13): No in v1; a named provider is always required.
+- **OQ-006 — Scheduling granularity: free start-time entry, or fixed slots (e.g. every 15/30 minutes)?** RESOLVED (D-14): fixed 30-minute slots aligned to :00/:30.
+- **OQ-007 — Patient merge: when two patient records are merged (Spec 001, Admin-only), what happens to the losing record's appointments?** RESOLVED (D-15): the losing record's appointments re-point to the surviving record, with an audit event.
 
 ## Deferred (not decided here)
 
