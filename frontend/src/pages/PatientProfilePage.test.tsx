@@ -238,7 +238,12 @@ describe('PatientProfilePage', () => {
     renderPage()
     await screen.findByText('Ahmed Raza')
     const phoneInput = screen.getByLabelText('Phone')
-    expect(phoneInput).toHaveValue('+923001234567')
+    // The form fields are populated by a second effect after the patient
+    // loads, so wait for the value instead of asserting immediately —
+    // asserting on the first render races the effect (CI flake, PR #17).
+    await waitFor(() =>
+      expect(phoneInput).toHaveValue('+923001234567'),
+    )
     await user.clear(phoneInput)
     await user.type(phoneInput, '+923009999999')
     await user.click(screen.getByRole('button', { name: 'Save corrections' }))
@@ -257,6 +262,11 @@ describe('PatientProfilePage', () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByText('Ahmed Raza')
+    // Wait for the form to be populated (same race as the test above)
+    // before saving, or the diff sees empty fields as changes.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Phone')).toHaveValue('+923001234567'),
+    )
     await user.click(screen.getByRole('button', { name: 'Save corrections' }))
     expect(await screen.findByText('No changes to save.')).toBeInTheDocument()
     expect(correctPatient).not.toHaveBeenCalled()
