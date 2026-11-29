@@ -76,10 +76,12 @@ model + MRN; `M3-T03-B`: registration API + duplicate review).
 - **M2-T04** — Frontend: departments/staff/services screens. **Done**, merged 2026-11-27 (upstream PR #13, main `307375f`).
 - **M2-T05** — Tests: deny beyond create, deactivate/reactivate audit, FR-010 sort/search/pagination, unauthenticated coverage, plus first Playwright E2E journey. **Done**, merged 2026-11-28 (upstream PR #14, main `b249347`; all 4 CI checks green incl. E2E).
 - **M2-T06** — Review + converge. **Done 2026-11-28** — verified Spec 003 US1–US5, FR-001–FR-013, SC-001–SC-007, D-01–D-15; two gaps fixed (staff↔account link now visible on the user record; deactivated categories hidden from the new-service select); module complete, tagged M2-v1.0.0 on `d3c4cf3` (upstream PR #15).
-- **M4-T01 / M5-T01 / M6-T01 / M7-T01 / M8-T01 / M9-T01 /
+- **M4-T01** — Spec 004 approved 2026-11-29 (OQ-001–OQ-007 resolved as
+  D-09–D-15). **M5-T01 / M6-T01 / M7-T01 / M8-T01 / M9-T01 /
   M10-T01** — specs written, drafts awaiting owner/supervisor approval.
 - **M3-T01 / M3-T02** — **Done and approved.**
-- **M3-T03** — Patient Registration backend (Patient model + MRN, registration API, duplicate review, corrections). **In progress 2026-11-29.**
+- **M3-T03** — Patient Registration backend (Patient model + MRN, registration API, duplicate review, corrections). **Done**, merged 2026-11-29 (upstream PR #16, main `545c07a`; all 4 CI checks green).
+- **M3-T04** — Patient Registration frontend (patient search, registration form + duplicate dialog, patient profile). **In progress 2026-11-29.**
 
 ## Daily schedule
 
@@ -88,9 +90,9 @@ check-in reports the task worked on, what was finished, and the next task.
 
 | Week | Focus | Exit |
 |---|---|---|
-| 23–29 Nov 2026 | Specs 002 + 003 approved; M0-T03 scaffold unparked (23 Nov); M1-T03/T04/T05 merged (23–25 Nov); M2-T03 merged (26 Nov); M1-T06 review done + M1 tagged (27 Nov); M2-T04 merged (27 Nov); M2-T05 merged (28 Nov); M2-T06 review done + M2 tagged (28 Nov); M3-T03 backend started (29 Nov) | M1 tagged M1-v1.0.0; M2 tagged M2-v1.0.0, a day early |
-| 30 Nov–6 Dec | M3 patient registration begins (T03 backend) | M3 underway |
-| 7–13 Dec | M3 patient registration (T03 backend, T04 frontend) | M3 underway |
+| 23–29 Nov 2026 | Specs 002 + 003 approved; M0-T03 scaffold unparked (23 Nov); M1-T03/T04/T05 merged (23–25 Nov); M2-T03 merged (26 Nov); M1-T06 review done + M1 tagged (27 Nov); M2-T04 merged (27 Nov); M2-T05 merged (28 Nov); M2-T06 review done + M2 tagged (28 Nov); M3-T03 backend merged (29 Nov); Spec 004 approved (29 Nov) | M1 tagged M1-v1.0.0; M2 tagged M2-v1.0.0, a day early |
+| 30 Nov–6 Dec | M3-T04 frontend, M3-T05 tests, M3-T06 review + **tag M3-v1.0.0**; M4 appointments begin | M3 tagged, M4 underway |
+| 7–13 Dec | M4 appointments (T03 backend, T04 frontend) | M4 underway |
 | 14–20 Dec | M3 complete → **tag M3-v1.0.0**; M4 appointments | M3 tagged, M4 underway |
 | 21 Dec–3 Jan | M3 complete → **tag M3-v1.0.0**; M4 appointments | M3 tagged, M4 underway |
 | Jan 2027 | M4 → **tag M4-v1.0.0**; M5 encounters → **tag M5-v1.0.0** | Outpatient flow complete |

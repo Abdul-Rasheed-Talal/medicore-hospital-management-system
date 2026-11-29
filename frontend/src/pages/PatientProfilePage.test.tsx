@@ -1,0 +1,375 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import {
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import PatientProfilePage from '@/pages/PatientProfilePage'
+import {
+  changePatientStatus,
+  correctPatient,
+  getPatient,
+  listCorrections,
+  listDuplicates,
+  listPatients,
+  mergePatients,
+} from '@/lib/patients'
+import type { SessionUser } from '@/context/AuthContext'
+
+const navigateMock = vi.fn()
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const original = await importOriginal<typeof import('react-router-dom')>()
+  return { ...original, useNavigate: () => navigateMock }
+})
+
+vi.mock('@/lib/patients', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/patients')>()
+  return {
+    ...original,
+    getPatient: vi.fn(),
+    listCorrections: vi.fn(),
+    listDuplicates: vi.fn(),
+    correctPatient: vi.fn(),
+    changePatientStatus: vi.fn(),
+    mergePatients: vi.fn(),
+    listPatients: vi.fn(),
+  }
+})
+
+const receptionistUser: SessionUser = {
+  id: 1,
+  username: 'receptionist1',
+  first_name: 'Receptionist',
+  last_name: '',
+  role: 'receptionist',
+  must_change_password: false,
+}
+
+const adminUser: SessionUser = {
+  ...receptionistUser,
+  id: 4,
+  username: 'admin',
+  role: 'admin',
+}
+
+const doctorUser: SessionUser = {
+  ...receptionistUser,
+  id: 2,
+  username: 'doctor1',
+  role: 'doctor',
+}
+
+const nurseUser: SessionUser = {
+  ...receptionistUser,
+  id: 3,
+  username: 'nurse1',
+  role: 'nurse',
+}
+
+let currentUser: SessionUser | null = receptionistUser
+
+vi.mock('@/context/AuthContext', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('@/context/AuthContext')>()
+  return {
+    ...original,
+    useAuth: () => ({
+      user: currentUser,
+      loading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      changePassword: vi.fn(),
+    }),
+  }
+})
+
+const PATIENT_ID = '11111111-1111-1111-1111-111111111111'
+
+const patientDetail = {
+  id: PATIENT_ID,
+  mrn: 'MC-2026-000001',
+  full_name: 'Ahmed Raza',
+  date_of_birth: '1990-05-14',
+  sex: 'Male',
+  phone: '+923001234567',
+  blood_group: 'O+',
+  address: 'Street 4, Bhakkar',
+  emergency_contact_name: 'Sara Raza',
+  emergency_contact_phone: '+923001234568',
+  national_id: '35202-1234567-1',
+  national_id_masked: '*********5671',
+  status: 'Active',
+  created_by: 'receptionist1',
+  created_at: '2026-11-29T00:00:00Z',
+  updated_at: '2026-11-29T00:00:00Z',
+  visit_history: [],
+}
+
+const doctorDetail = {
+  ...patientDetail,
+  national_id: undefined,
+}
+
+const correctionsPage = {
+  count: 1,
+  next: null,
+  previous: null,
+  results: [
+    {
+      id: '44444444-4444-4444-4444-444444444444',
+      field: 'phone',
+      old_value: '+923001234567',
+      new_value: '+923009999999',
+      author: 'receptionist1',
+      created_at: '2026-11-29T01:00:00Z',
+    },
+  ],
+}
+
+const duplicatesPage = {
+  count: 1,
+  next: null,
+  previous: null,
+  results: [
+    {
+      id: '33333333-3333-3333-3333-333333333333',
+      patient_id: PATIENT_ID,
+      mrn: 'MC-2026-000001',
+      full_name: 'Ahmed Raza',
+      date_of_birth: '1990-05-14',
+      matched_on: 'name_dob',
+      is_blocking: true,
+      decision: 'different_person',
+      decided_by: 'receptionist1',
+      decided_at: '2026-11-29T01:00:00Z',
+      reason: 'Different person, same name.',
+      created_at: '2026-11-29T00:30:00Z',
+    },
+  ],
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={[`/patients/${PATIENT_ID}`]}>
+      <Routes>
+        <Route path="/patients/:id" element={<PatientProfilePage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('PatientProfilePage', () => {
+  beforeEach(() => {
+    currentUser = receptionistUser
+    navigateMock.mockReset()
+    vi.mocked(getPatient).mockReset().mockResolvedValue(patientDetail as never)
+    vi.mocked(listCorrections)
+      .mockReset()
+      .mockResolvedValue(correctionsPage as never)
+    vi.mocked(listDuplicates)
+      .mockReset()
+      .mockResolvedValue(duplicatesPage as never)
+    vi.mocked(correctPatient).mockReset()
+    vi.mocked(changePatientStatus).mockReset()
+    vi.mocked(mergePatients).mockReset()
+    vi.mocked(listPatients).mockReset()
+  })
+
+  it('renders the patient summary with the full CNIC for Receptionist (US2, D-07)', async () => {
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(screen.getByText('MC-2026-000001')).toBeInTheDocument()
+    // Full number for Receptionist; the masked form is what other
+    // permitted roles see instead (covered by the Doctor test below).
+    expect(screen.getByText('35202-1234567-1')).toBeInTheDocument()
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(screen.getByText('No visits recorded yet.')).toBeInTheDocument()
+  })
+
+  it('shows only the masked CNIC to Doctors and hides mutation controls (US2-4, D-07)', async () => {
+    currentUser = doctorUser
+    vi.mocked(getPatient).mockResolvedValue(doctorDetail as never)
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(screen.getByText('*********5671')).toBeInTheDocument()
+    expect(screen.queryByText('35202-1234567-1')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Save corrections' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Change status' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Merge records' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows the correction and duplicate history (US3-4, US4-2)', async () => {
+    renderPage()
+    expect(await screen.findByText('Correction history')).toBeInTheDocument()
+    const corrections = screen.getByRole('region', {
+      name: 'Correction history',
+    })
+    expect(within(corrections).getByText('+923001234567')).toBeInTheDocument()
+    expect(within(corrections).getByText('+923009999999')).toBeInTheDocument()
+    expect(within(corrections).getByText('receptionist1')).toBeInTheDocument()
+    const duplicates = screen.getByRole('region', {
+      name: 'Duplicate history',
+    })
+    expect(
+      within(duplicates).getByText('Name + date of birth'),
+    ).toBeInTheDocument()
+    expect(within(duplicates).getByText('Different person')).toBeInTheDocument()
+    expect(
+      within(duplicates).getByText('Different person, same name.'),
+    ).toBeInTheDocument()
+  })
+
+  it('saves only the changed fields as corrections (US4-1)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(correctPatient).mockResolvedValueOnce({
+      ...patientDetail,
+      phone: '+923009999999',
+    } as never)
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    const phoneInput = screen.getByLabelText('Phone')
+    // The form fields are populated by a second effect after the patient
+    // loads, so wait for the value instead of asserting immediately —
+    // asserting on the first render races the effect (CI flake, PR #17).
+    await waitFor(() =>
+      expect(phoneInput).toHaveValue('+923001234567'),
+    )
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '+923009999999')
+    await user.click(screen.getByRole('button', { name: 'Save corrections' }))
+    await waitFor(() =>
+      expect(correctPatient).toHaveBeenCalledWith(PATIENT_ID, {
+        phone: '+923009999999',
+      }),
+    )
+    expect(
+      await screen.findByText('Corrections saved.'),
+    ).toBeInTheDocument()
+    expect(listCorrections).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not call the API when nothing changed', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    // Wait for the form to be populated (same race as the test above)
+    // before saving, or the diff sees empty fields as changes.
+    await waitFor(() =>
+      expect(screen.getByLabelText('Phone')).toHaveValue('+923001234567'),
+    )
+    await user.click(screen.getByRole('button', { name: 'Save corrections' }))
+    expect(await screen.findByText('No changes to save.')).toBeInTheDocument()
+    expect(correctPatient).not.toHaveBeenCalled()
+  })
+
+  it('changes status with a mandatory reason (FR-009)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(changePatientStatus).mockResolvedValueOnce({
+      ...patientDetail,
+      status: 'Inactive',
+    } as never)
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.selectOptions(
+      screen.getByLabelText('New status'),
+      'Inactive',
+    )
+    await user.click(screen.getByRole('button', { name: 'Change status' }))
+    expect(
+      await screen.findByText('A reason is required to change status.'),
+    ).toBeInTheDocument()
+    expect(changePatientStatus).not.toHaveBeenCalled()
+    await user.type(
+      screen.getByLabelText('Reason for status change'),
+      'No longer attending.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Change status' }))
+    await waitFor(() =>
+      expect(changePatientStatus).toHaveBeenCalledWith(PATIENT_ID, {
+        status: 'Inactive',
+        reason: 'No longer attending.',
+      }),
+    )
+    expect(
+      await screen.findByText('Status changed to Inactive.'),
+    ).toBeInTheDocument()
+  })
+
+  it('merges a losing record by MRN for Admin only (US3-5)', async () => {
+    const user = userEvent.setup()
+    currentUser = adminUser
+    const losing = {
+      id: '22222222-2222-2222-2222-222222222222',
+      mrn: 'MC-2026-000002',
+      full_name: 'Bilal Ahmed',
+      date_of_birth: '1985-03-02',
+      sex: 'Male',
+      phone: '+923001111111',
+      blood_group: 'A+',
+      status: 'Active',
+      created_at: '2026-11-29T00:00:00Z',
+    }
+    vi.mocked(listPatients).mockResolvedValueOnce({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [losing],
+    } as never)
+    vi.mocked(mergePatients).mockResolvedValueOnce({
+      kept_mrn: 'MC-2026-000001',
+      archived_mrn: 'MC-2026-000002',
+    })
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.type(
+      screen.getByLabelText('Losing patient MRN'),
+      'MC-2026-000002',
+    )
+    await user.type(
+      screen.getByLabelText('Reason for merge'),
+      'Same person, duplicate record.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Merge records' }))
+    await waitFor(() =>
+      expect(listPatients).toHaveBeenCalledWith({
+        search: 'MC-2026-000002',
+      }),
+    )
+    await waitFor(() =>
+      expect(mergePatients).toHaveBeenCalledWith(PATIENT_ID, {
+        losing_patient_id: '22222222-2222-2222-2222-222222222222',
+        reason: 'Same person, duplicate record.',
+      }),
+    )
+    expect(
+      await screen.findByText('Merged MC-2026-000002 into MC-2026-000001.'),
+    ).toBeInTheDocument()
+  })
+
+  it('hides the merge form from Receptionists (US3-5)', async () => {
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Merge records' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('denies patient access to Nurses in v1 (Spec 001 permissions)', async () => {
+    currentUser = nurseUser
+    renderPage()
+    expect(
+      await screen.findByText('Your role has no patient-search access in v1.'),
+    ).toBeInTheDocument()
+    expect(getPatient).not.toHaveBeenCalled()
+  })
+})

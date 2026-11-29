@@ -8,6 +8,8 @@ import ChangePasswordPage from '@/pages/ChangePasswordPage'
 import DepartmentsPage from '@/pages/setup/DepartmentsPage'
 import StaffPage from '@/pages/setup/StaffPage'
 import ServicesPage from '@/pages/setup/ServicesPage'
+import PatientsPage from '@/pages/PatientsPage'
+import PatientProfilePage from '@/pages/PatientProfilePage'
 
 function Loading() {
   return <p className="text-sm text-muted-foreground">Loading…</p>
@@ -64,6 +66,8 @@ export default function App() {
           </Route>
           <Route element={<RequireAuth />}>
             <Route index element={<DashboardPage />} />
+            <Route path="patients" element={<PatientsPage />} />
+            <Route path="patients/:id" element={<PatientProfilePage />} />
             <Route path="setup/departments" element={<DepartmentsPage />} />
             <Route path="setup/staff" element={<StaffPage />} />
             <Route path="setup/services" element={<ServicesPage />} />

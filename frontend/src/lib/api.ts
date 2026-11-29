@@ -29,16 +29,23 @@ export class ApiError extends Error {
   /** DRF field errors, when the backend returned them (e.g. duplicate
    * code, missing required field). Keyed by field name. */
   fieldErrors?: Record<string, string[]>
+  /** Raw error payload from the backend, when it was JSON. Structured
+   * errors whose content is not field errors — the 409
+   * duplicate-candidate payload (candidates, review ids) — travel
+   * here, so callers can read them instead of the joined detail. */
+  data?: unknown
 
   constructor(
     status: number,
     detail: string,
     fieldErrors?: Record<string, string[]>,
+    data?: unknown,
   ) {
     super(detail)
     this.status = status
     this.detail = detail
     this.fieldErrors = fieldErrors
+    this.data = data
   }
 }
 
@@ -109,6 +116,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       response.status,
       detail,
       hasFieldErrors ? fieldErrors : undefined,
+      payload,
     )
   }
   return payload as T

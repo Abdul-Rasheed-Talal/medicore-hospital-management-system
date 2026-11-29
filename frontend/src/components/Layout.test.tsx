@@ -2,15 +2,18 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Layout from '@/components/Layout'
+import type { SessionUser } from '@/context/AuthContext'
 
 // The auth context hits /api/auth/session/ on mount; the layout smoke
 // test only needs the shell to render, so the session call is stubbed.
+let currentUser: SessionUser | null = null
+
 vi.mock('@/context/AuthContext', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/context/AuthContext')>()
   return {
     ...original,
     useAuth: () => ({
-      user: null,
+      user: currentUser,
       loading: false,
       login: vi.fn(),
       logout: vi.fn(),
@@ -19,16 +22,47 @@ vi.mock('@/context/AuthContext', async (importOriginal) => {
   }
 })
 
+const receptionistUser: SessionUser = {
+  id: 1,
+  username: 'receptionist1',
+  first_name: 'Receptionist',
+  last_name: '',
+  role: 'receptionist',
+  must_change_password: false,
+}
+
+function renderLayout() {
+  return render(
+    <MemoryRouter>
+      <Layout />
+    </MemoryRouter>,
+  )
+}
+
 describe('Layout', () => {
   it('renders the header, navigation and page shell', () => {
-    render(
-      <MemoryRouter>
-        <Layout />
-      </MemoryRouter>,
-    )
+    currentUser = null
+    renderLayout()
     expect(screen.getByRole('link', { name: 'MediCore' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('shows the Patients link to roles with patient search (Spec 001)', () => {
+    currentUser = receptionistUser
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Patients' })).toHaveAttribute(
+      'href',
+      '/patients',
+    )
+  })
+
+  it('hides the Patients link from roles without patient search in v1', () => {
+    currentUser = { ...receptionistUser, id: 3, username: 'nurse1', role: 'nurse' }
+    renderLayout()
+    expect(
+      screen.queryByRole('link', { name: 'Patients' }),
+    ).not.toBeInTheDocument()
   })
 })
