@@ -151,6 +151,20 @@ STATIC_URL = "static/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# --- Patient CNIC / B-Form protection (Spec 001 D-07/D-12) -----------------
+# Fernet key for encrypting national_id at rest, and the server-side
+# secret for its deterministic HMAC-SHA256 hash (uniqueness check).
+# Both come from the environment; local dev/tests use dev-only fallbacks
+# when unset (see patients/crypto.py). Production refuses to start
+# without real values (see medicore/settings/prod.py).
+NATIONAL_ID_ENCRYPTION_KEY = os.environ.get("NATIONAL_ID_ENCRYPTION_KEY", "")
+NATIONAL_ID_HASH_SECRET = os.environ.get("NATIONAL_ID_HASH_SECRET", "")
+# Whether the dev-only fallback keys may be used when the env keys are
+# unset. True only in dev settings (and therefore in tests, which run
+# under dev settings); False in base/prod. Deliberately NOT tied to
+# DEBUG — Django's test runner forces DEBUG=False during tests.
+NATIONAL_ID_ALLOW_DEV_KEYS = False
+
 # --- Django REST Framework ---------------------------------------------------
 # Deny by default: every API endpoint requires an authenticated session
 # unless its view explicitly overrides the permission class.
@@ -161,6 +175,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "medicore.pagination.MediCorePagination",
+    # Api-contract §1.3: page_size default 20, max 100.
     "PAGE_SIZE": 20,
 }

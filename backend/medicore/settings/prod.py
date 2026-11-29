@@ -10,6 +10,15 @@ if SECRET_KEY.startswith("django-insecure-"):  # noqa: F405
         "SECRET_KEY must be set to a real random value in production."
     )
 
+# Patient CNIC / B-Form keys (Spec 001 D-07/D-12) must come from the
+# environment in production; the dev-only fallbacks must never be used
+# with real patient data.
+if not NATIONAL_ID_ENCRYPTION_KEY or not NATIONAL_ID_HASH_SECRET:  # noqa: F405
+    raise RuntimeError(
+        "NATIONAL_ID_ENCRYPTION_KEY and NATIONAL_ID_HASH_SECRET must be "
+        "set to real values in production."
+    )
+
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000
