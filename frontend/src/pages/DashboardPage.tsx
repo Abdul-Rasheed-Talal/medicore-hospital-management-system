@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
+import { canSearchPatients } from '@/lib/patients'
 
 /** Placeholder home page. Feature pages (patients, appointments, …)
  * land with their own approved specs; this page only proves the shell. */
@@ -18,6 +19,21 @@ export default function DashboardPage() {
           ? `Signed in as ${user.role}. Hospital setup is available — departments, staff and services.`
           : 'Sign in to access MediCore. Staff accounts are created by an administrator.'}
       </p>
+      {user && canSearchPatients(user.role) && (
+        <nav aria-label="Patients" className="mt-4">
+          <h2 className="text-sm font-semibold">Patients</h2>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            <li>
+              <Link
+                to="/patients"
+                className="text-primary underline underline-offset-4"
+              >
+                Patient search &amp; registration
+              </Link>
+            </li>
+          </ul>
+        </nav>
+      )}
       {user && (
         <nav aria-label="Modules" className="mt-4">
           <h2 className="text-sm font-semibold">Hospital setup</h2>
