@@ -99,11 +99,15 @@ const patientB = {
   status: 'Active',
 }
 
-function patientsPage(results: unknown[], next: string | null = null) {
+function patientsPage(
+  results: unknown[],
+  next: string | null = null,
+  previous: string | null = null,
+) {
   return {
     count: results.length,
     next,
-    previous: null,
+    previous,
     results,
   }
 }
@@ -442,13 +446,19 @@ describe('PatientsPage', () => {
     expect(listPatients).not.toHaveBeenCalled()
   })
 
-  it('pages through search results', async () => {
+  it('pages through search results and back', async () => {
     const user = userEvent.setup()
     vi.mocked(listPatients)
       .mockResolvedValueOnce(
         patientsPage([patientA], 'http://x/api/patients/?page=2') as never,
       )
-      .mockResolvedValueOnce(patientsPage([patientB]) as never)
+      .mockResolvedValueOnce(
+        patientsPage(
+          [patientB],
+          null,
+          'http://x/api/patients/?page=1',
+        ) as never,
+      )
     renderPage()
     expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -456,5 +466,184 @@ describe('PatientsPage', () => {
       expect(listPatients).toHaveBeenCalledWith({ page: 2 }),
     )
     expect(await screen.findByText('Bilal Ahmed')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    await waitFor(() =>
+      expect(listPatients).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1 }),
+      ),
+    )
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+  })
+
+  it('filters the list by status', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.selectOptions(screen.getByLabelText('Status'), 'Inactive')
+    await waitFor(() =>
+      expect(listPatients).toHaveBeenCalledWith({
+        status: 'Inactive',
+        page: 1,
+      }),
+    )
+  })
+
+  it('clears the search and reloads the full list', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.type(
+      screen.getByLabelText('Search by MRN, name or phone'),
+      'Nobody',
+    )
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() =>
+      expect(listPatients).toHaveBeenCalledWith({ search: 'Nobody', page: 1 }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await waitFor(() =>
+      expect(vi.mocked(listPatients).mock.calls.at(-1)).toEqual([{}]),
+    )
+    expect(screen.getByLabelText('Search by MRN, name or phone')).toHaveValue(
+      '',
+    )
+  })
+
+  it('shows a list load failure instead of an empty table', async () => {
+    vi.mocked(listPatients).mockRejectedValueOnce(
+      new ApiError(500, 'Could not load patients.'),
+    )
+    renderPage()
+    expect(
+      await screen.findByText('Could not load patients.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Ahmed Raza')).not.toBeInTheDocument()
+  })
+
+  it('validates phone and CNIC locally before calling the API (FR-003)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await fillRegistrationForm(user)
+    // Capture the inputs now: once a field error renders inside its
+    // label, getByLabelText('Phone') no longer matches the label text.
+    const phoneInput = screen.getByLabelText('Phone')
+    const nationalIdInput = screen.getByLabelText('CNIC / B-Form number')
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '123')
+    await user.click(screen.getByRole('button', { name: 'Register patient' }))
+    expect(
+      await screen.findByText('Phone must be 9-15 digits, optional leading +.'),
+    ).toBeInTheDocument()
+    expect(registerPatient).not.toHaveBeenCalled()
+
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '+923001111111')
+    await user.clear(nationalIdInput)
+    await user.type(nationalIdInput, '12345')
+    await user.click(screen.getByRole('button', { name: 'Register patient' }))
+    expect(
+      await screen.findByText(
+        'CNIC / B-Form number must be exactly 13 digits.',
+      ),
+    ).toBeInTheDocument()
+    expect(registerPatient).not.toHaveBeenCalled()
+  })
+
+  it('requires a reason before resolving a duplicate (US3-2)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(registerPatient).mockRejectedValueOnce(
+      new DuplicateConflictError(duplicatePayload),
+    )
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await fillRegistrationForm(user)
+    await user.click(screen.getByRole('button', { name: 'Register patient' }))
+    await screen.findByRole('dialog', { name: 'Possible duplicate patient' })
+    await user.click(
+      screen.getByRole('button', { name: 'Register as a different person' }),
+    )
+    expect(
+      await screen.findByText('A reason is required to resolve a duplicate.'),
+    ).toBeInTheDocument()
+    expect(resolveDuplicateReview).not.toHaveBeenCalled()
+  })
+
+  it('resolves every candidate on a multi-candidate 409, then re-submits (US3-1, US3-2)', async () => {
+    const user = userEvent.setup()
+    const twoCandidates = {
+      ...duplicatePayload,
+      candidates: [
+        duplicatePayload.candidates[0],
+        {
+          patient_id: '22222222-2222-2222-2222-222222222222',
+          mrn: 'MC-2026-000002',
+          full_name: 'Bilal Ahmed',
+          date_of_birth: '1985-03-02',
+          matched_on: 'name_dob',
+          blocking: true,
+        },
+      ],
+      duplicate_review_ids: [
+        '33333333-3333-3333-3333-333333333333',
+        '44444444-4444-4444-4444-444444444444',
+      ],
+    }
+    vi.mocked(registerPatient)
+      .mockRejectedValueOnce(new DuplicateConflictError(twoCandidates))
+      .mockResolvedValueOnce(createdPatient as never)
+    vi.mocked(resolveDuplicateReview).mockResolvedValue({
+      decision: 'different_person',
+      patient_id: null,
+    })
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await fillRegistrationForm(user)
+    await user.click(screen.getByRole('button', { name: 'Register patient' }))
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Possible duplicate patient',
+    })
+    // Both matches are listed — candidates pair with review ids by index.
+    // The MRN sits inside "Name (MRN)" text, so match it by substring.
+    expect(within(dialog).getByText(/MC-2026-000001/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/MC-2026-000002/)).toBeInTheDocument()
+    await user.type(
+      screen.getByLabelText('Reason for your decision'),
+      'Two different people share the name.',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Register as a different person' }),
+    )
+    await waitFor(() =>
+      expect(resolveDuplicateReview).toHaveBeenCalledTimes(2),
+    )
+    expect(resolveDuplicateReview).toHaveBeenNthCalledWith(
+      1,
+      '11111111-1111-1111-1111-111111111111',
+      {
+        duplicate_review_id: '33333333-3333-3333-3333-333333333333',
+        decision: 'different_person',
+        reason: 'Two different people share the name.',
+      },
+    )
+    expect(resolveDuplicateReview).toHaveBeenNthCalledWith(
+      2,
+      '22222222-2222-2222-2222-222222222222',
+      {
+        duplicate_review_id: '44444444-4444-4444-4444-444444444444',
+        decision: 'different_person',
+        reason: 'Two different people share the name.',
+      },
+    )
+    await waitFor(() =>
+      expect(registerPatient).toHaveBeenNthCalledWith(2, {
+        ...registrationInput,
+        duplicate_review_ids: [
+          '33333333-3333-3333-3333-333333333333',
+          '44444444-4444-4444-4444-444444444444',
+        ],
+      }),
+    )
+    expect(await screen.findByText('Patient registered.')).toBeInTheDocument()
   })
 })

@@ -8,6 +8,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import PatientProfilePage from '@/pages/PatientProfilePage'
+import { ApiError } from '@/lib/api'
 import {
   changePatientStatus,
   correctPatient,
@@ -371,5 +372,135 @@ describe('PatientProfilePage', () => {
       await screen.findByText('Your role has no patient-search access in v1.'),
     ).toBeInTheDocument()
     expect(getPatient).not.toHaveBeenCalled()
+  })
+
+  it('shows a load failure instead of the profile', async () => {
+    vi.mocked(getPatient).mockRejectedValueOnce(
+      new ApiError(500, 'Could not load the patient.'),
+    )
+    renderPage()
+    expect(
+      await screen.findByText('Could not load the patient.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Ahmed Raza')).not.toBeInTheDocument()
+  })
+
+  it('validates corrections locally before calling the API (FR-003)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    // Capture the inputs now: once a field error renders inside its
+    // label, getByLabelText('Phone') no longer matches the label text.
+    const phoneInput = screen.getByLabelText('Phone')
+    const nationalIdInput = screen.getByLabelText('CNIC / B-Form number')
+    await waitFor(() =>
+      expect(phoneInput).toHaveValue('+923001234567'),
+    )
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '123')
+    await user.click(screen.getByRole('button', { name: 'Save corrections' }))
+    expect(
+      await screen.findByText('Phone must be 9-15 digits, optional leading +.'),
+    ).toBeInTheDocument()
+    expect(correctPatient).not.toHaveBeenCalled()
+
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '+923009999999')
+    await user.clear(nationalIdInput)
+    await user.type(nationalIdInput, '12345')
+    await user.click(screen.getByRole('button', { name: 'Save corrections' }))
+    expect(
+      await screen.findByText(
+        'CNIC / B-Form number must be exactly 13 digits.',
+      ),
+    ).toBeInTheDocument()
+    expect(correctPatient).not.toHaveBeenCalled()
+  })
+
+  it('shows backend field errors when saving corrections (US4-1)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(correctPatient).mockRejectedValueOnce(
+      new ApiError(400, 'phone: Phone is invalid.', {
+        phone: ['Phone is invalid.'],
+      }),
+    )
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    const phoneInput = screen.getByLabelText('Phone')
+    await waitFor(() =>
+      expect(phoneInput).toHaveValue('+923001234567'),
+    )
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '+923009999999')
+    await user.click(screen.getByRole('button', { name: 'Save corrections' }))
+    expect(await screen.findByText('Phone is invalid.')).toBeInTheDocument()
+  })
+
+  it('shows a backend reason error when changing status (FR-009)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(changePatientStatus).mockRejectedValueOnce(
+      new ApiError(400, 'reason: A reason is required.', {
+        reason: ['A reason is required when changing status.'],
+      }),
+    )
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.type(
+      screen.getByLabelText('Reason for status change'),
+      'No longer attending.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Change status' }))
+    expect(
+      await screen.findByText('A reason is required when changing status.'),
+    ).toBeInTheDocument()
+  })
+
+  it('requires an MRN and a reason before merging (US3-5)', async () => {
+    const user = userEvent.setup()
+    currentUser = adminUser
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.click(screen.getByRole('button', { name: 'Merge records' }))
+    expect(
+      await screen.findByText(
+        'Enter the MRN of the record to merge into this one.',
+      ),
+    ).toBeInTheDocument()
+    expect(listPatients).not.toHaveBeenCalled()
+    await user.type(
+      screen.getByLabelText('Losing patient MRN'),
+      'MC-2026-000002',
+    )
+    await user.click(screen.getByRole('button', { name: 'Merge records' }))
+    expect(
+      await screen.findByText('A reason is required to merge patient records.'),
+    ).toBeInTheDocument()
+    expect(listPatients).not.toHaveBeenCalled()
+  })
+
+  it('reports a losing MRN that matches no patient (US3-5)', async () => {
+    const user = userEvent.setup()
+    currentUser = adminUser
+    vi.mocked(listPatients).mockResolvedValueOnce({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    } as never)
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    await user.type(
+      screen.getByLabelText('Losing patient MRN'),
+      'MC-2026-999999',
+    )
+    await user.type(
+      screen.getByLabelText('Reason for merge'),
+      'Same person, duplicate record.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Merge records' }))
+    expect(
+      await screen.findByText('No patient found with that MRN.'),
+    ).toBeInTheDocument()
+    expect(mergePatients).not.toHaveBeenCalled()
   })
 })
