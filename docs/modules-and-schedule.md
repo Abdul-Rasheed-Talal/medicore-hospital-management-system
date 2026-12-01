@@ -36,7 +36,7 @@ starts, finishes, or a decision changes it.
 | M0 | Foundation & Documentation | 001–009 + docs/ | Done — specs + docs written; scaffold unparked and merged 2026-11-23 (upstream PR #5) | — |
 | M1 | Auth & RBAC | 002 | **Complete — tagged M1-v1.0.0** 2026-11-27 on `cbfc7f0` (PR #12 merge) | M1-v1.0.0 |
 | M2 | Hospital Setup | 003 | Spec 003 **Approved** 2026-11-25 (D-08–D-15); T03 backend merged 2026-11-26 (upstream PR #11); T04 frontend merged 2026-11-27 (upstream PR #13, main `307375f`); T05 tests merged 2026-11-28 (upstream PR #14, main `b249347`); T06 review merged 2026-11-28 (upstream PR #15, main `d3c4cf3`). **Complete — tagged M2-v1.0.0** 2026-11-28 on `d3c4cf3` (PR #15 merge) | M2-v1.0.0 |
-| M3 | Patient Registration | 001 | **Approved** 2026-11-22 (D-01–D-13); T03 backend merged 2026-11-29 (upstream PR #16, main `545c07a`); T04 frontend merged 2026-11-29 (upstream PR #17, main `d0ebaf7`); T05 tests in progress 2026-11-30 | — |
+| M3 | Patient Registration | 001 | **Approved** 2026-11-22 (D-01–D-13); T03 backend merged 2026-11-29 (upstream PR #16, main `545c07a`); T04 frontend merged 2026-11-29 (upstream PR #17, main `d0ebaf7`); T05 tests merged 2026-11-30 (upstream PR #19, main `3e244ff`); T06 review in progress 2026-12-01 | — |
 | M4 | Appointments | 004 | Spec 004 **Approved** 2026-11-29 (D-09–D-15); merged 2026-11-29 (upstream PR #18, main `41bd18b`) | — |
 | M5 | Encounters | 005 | Spec draft, awaiting approval | — |
 | M6 | Laboratory | 007 | **Decided 2026-11-22: Laboratory** is the P1 supporting module | — |
@@ -82,7 +82,8 @@ model + MRN; `M3-T03-B`: registration API + duplicate review).
 - **M3-T01 / M3-T02** — **Done and approved.**
 - **M3-T03** — Patient Registration backend (Patient model + MRN, registration API, duplicate review, corrections). **Done**, merged 2026-11-29 (upstream PR #16, main `545c07a`; all 4 CI checks green).
 - **M3-T04** — Patient Registration frontend (patient search, registration form + duplicate dialog, patient profile). **Done**, merged 2026-11-29 (upstream PR #17, main `d0ebaf7`; all 4 CI checks green).
-- **M3-T05** — Tests: patient E2E journey + coverage gaps. **In progress 2026-11-30.**
+- **M3-T05** — Tests: patient E2E journey + coverage gaps. **Done**, merged 2026-11-30 (upstream PR #19, main `3e244ff`; all 4 CI checks green).
+- **M3-T06** — Review/converge: verify Spec 001 against T03/T04/T05, fix gaps test-first, amend api-contract/data-model for the duplicate-review flow choices. **In progress 2026-12-01.**
 
 ## Daily schedule
 
@@ -92,7 +93,7 @@ check-in reports the task worked on, what was finished, and the next task.
 | Week | Focus | Exit |
 |---|---|---|
 | 23–29 Nov 2026 | Specs 002 + 003 approved; M0-T03 scaffold unparked (23 Nov); M1-T03/T04/T05 merged (23–25 Nov); M2-T03 merged (26 Nov); M1-T06 review done + M1 tagged (27 Nov); M2-T04 merged (27 Nov); M2-T05 merged (28 Nov); M2-T06 review done + M2 tagged (28 Nov); M3-T03 backend merged (29 Nov); M3-T04 frontend merged (29 Nov); Spec 004 approved (29 Nov) | M1 tagged M1-v1.0.0; M2 tagged M2-v1.0.0, a day early |
-| 30 Nov–6 Dec | M3-T04 frontend, M3-T05 tests, M3-T06 review + **tag M3-v1.0.0**; M4 appointments begin | M3 tagged, M4 underway |
+| 30 Nov–6 Dec | M3-T05 tests, M3-T06 review + **tag M3-v1.0.0**; M4 appointments begin | M3 tagged, M4 underway |
 | 7–13 Dec | M4 appointments (T03 backend, T04 frontend) | M4 underway |
 | 14–20 Dec | M4 appointments (T04 frontend, T05 tests) | M4 underway |
 | 21 Dec–3 Jan | M4 appointments (T05 tests, T06 review) | M4 underway |
