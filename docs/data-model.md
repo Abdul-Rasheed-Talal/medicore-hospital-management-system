@@ -237,26 +237,30 @@ One row per demographic change; append-only history.
 Rule: the current value lives on Patient; history lives here, never
 overwritten.
 
-### 3.8 Appointment (`appointments`) — P0, spec not yet written
+### 3.8 Appointment (`appointments`) — P0, Spec 004 APPROVED 2026-11-29
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
-| patient | FK → Patient | Yes | |
-| provider | FK → User (Doctor), nullable | No | The clinician; null if booked by department only (see OQ-1) |
-| department | FK → Department | Yes | |
-| visit_type | varchar(100) | Yes | From the approved reference list (organization app) — exact values decided by the appointments spec |
-| scheduled_start | datetime (UTC) | Yes | Displayed in Asia/Karachi |
-| scheduled_end | datetime (UTC), nullable | No | Optional; used by conflict rules if the spec adopts them |
-| status | enum: Scheduled / Arrived / Checked-in / In-progress / Completed / Cancelled / No-show | — | Default Scheduled. Exact state set confirmed by the appointments spec; Master Plan M04 lists no-show, arrived, checked-in, completed. |
-| status_reason | text, nullable | — | Reason for cancellation / no-show |
+| patient | FK → Patient | Yes | Registered patient only (D-06); must be Active to book |
+| provider | FK → StaffProfile (Doctor) | Yes | Named provider always required (D-13); no department-only appointments in v1 |
+| department | FK → Department | Yes | Derived from the provider's department |
+| visit_type | FK → VisitType | Yes | From the organization app; carries no duration in v1 (D-09) |
+| scheduled_start | datetime (UTC) | Yes | Displayed in Asia/Karachi; fixed 30-minute slots :00/:30 (D-14); not in the past |
+| scheduled_end | datetime (UTC) | — | Stored: start + duration; used by the overlap check |
+| duration_minutes | int | — | Default 30, editable per appointment (D-09); a positive multiple of 30 |
+| status | enum: Scheduled / Arrived / Completed / Cancelled / No-show | — | Default Scheduled. "Arrived" is the check-in state (D-02); no "Checked-in" or "In-progress" state in v1 |
+| status_reason | text, nullable | — | Reason for cancellation / no-show (mandatory then) |
 | notes | text, optional | No | Front-desk notes only — no clinical content |
+| arrived_at | datetime (UTC), nullable | — | Check-in timestamp (FR-008) |
 | created_by | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
 
-Constraints: required fields + conflict rules validated by the appointments
-spec (see architecture.md OQ-3). An appointment is a reservation, not a
-care record — it never contains clinical notes.
+Constraints: required fields + conflict rules (Spec 004 D-03: no
+overlapping appointment for the same provider, and none for the same
+patient; only Scheduled / Arrived block a slot; back-to-back
+appointments do not overlap) + transition table (D-01). No hard
+delete; cancellation is the end state (D-04).
 
 Indexes: `(provider, scheduled_start)`; `(department, scheduled_start)`;
 `(patient, scheduled_start)`; `status`.
@@ -466,7 +470,7 @@ and exact fields are decided by the organization/billing specs.
 | Entity | States | Allowed transitions (enforced in services) |
 |---|---|---|
 | Patient | Active / Inactive / Merged / Archived | Active → Inactive / Archived (reason recorded); any → Merged only by Admin merge; Merged is terminal. No transition deletes the record. |
-| Appointment | Scheduled / Arrived / Checked-in / In-progress / Completed / Cancelled / No-show | Forward flow Scheduled → Arrived → Checked-in → In-progress → Completed; Cancelled / No-show from Scheduled (or Arrived, per appointments spec). Exact set confirmed by that spec. |
+| Appointment | Scheduled / Arrived / Completed / Cancelled / No-show | Scheduled → Arrived / Cancelled / No-show; Arrived → Completed / Cancelled. Completed / Cancelled / No-show are terminal (Spec 004 D-01). No "Checked-in" or "In-progress" state in v1 (D-02). |
 | Encounter | Draft / Finalised | Draft → Finalised. Finalised → correction only via a traceable correction path (OQ-2). |
 | Prescription [P1] | Draft / Finalised / Cancelled | Draft → Finalised / Cancelled. Finalised → Cancelled (audited). |
 | LabRequest [P1] | Requested / Collected / Received / In-progress / Completed / Cancelled | Forward through the chain; Cancelled from any pre-Completed state. |
@@ -507,10 +511,9 @@ and exact fields are decided by the organization/billing specs.
 
 ## Open Questions
 
-- **OQ-1 — Appointment provider optional?** Must every appointment name a
-  provider, or can it be booked against a department only (provider
-  assigned later)? The appointments spec must decide; the model allows null
-  until then.
+- **OQ-1 — Appointment provider optional?** RESOLVED (Spec 004 D-13,
+  approved 2026-11-29): a named provider is always required; no
+  department-only appointments in v1.
 - **OQ-2 — Finalised-encounter corrections.** What is the correction path
   for a finalised encounter (amendment record? new version? Admin-only
   reopen)? Not decided; the encounters spec must define it. The model

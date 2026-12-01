@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "accounts",
     "organization",
     "patients",
+    "appointments",
     "audit",
     "reporting",
 ]

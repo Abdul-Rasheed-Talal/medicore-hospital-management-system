@@ -296,17 +296,28 @@ permitted roles receive `national_id_masked` only (last 4 digits visible).
 
 No `DELETE /api/patients/{id}/` endpoint exists. Ever.
 
-## 8. `/api/appointments/` — Appointments (P0, M04; spec not yet written)
+## 8. `/api/appointments/` — Appointments (P0, M04; Spec 004 APPROVED 2026-11-29)
+
+Statuses are Scheduled / Arrived / Completed / Cancelled / No-show
+(Spec 004 D-01/D-02 — there is no "Checked-in" state; Arrived is the
+check-in state). Start times align to fixed 30-minute slots (:00/:30,
+D-14); duration defaults to 30 minutes, editable per appointment
+(D-09). Department is derived from the provider's department; a
+supplied department must match it. `scheduled_end` is returned (start
++ duration) and may be sent instead of `duration_minutes` on create.
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `GET /api/appointments/` | Receptionist, Admin, Doctor (own schedule) | `?patient=&provider=&department=&status=&date_from=&date_to=&page=&ordering=` | Paginated: `{ id, patient, provider, department, visit_type, scheduled_start, scheduled_end, status, notes }`. Default ordering `scheduled_start`. |
-| `POST /api/appointments/` | Receptionist, Admin | `{ patient, provider, department, visit_type, scheduled_start, scheduled_end, notes }` | `201` Appointment object. Conflict rules validated server-side (rules defined by the appointments spec). |
-| `GET /api/appointments/{id}/` | Receptionist, Admin, Doctor (own) | — | `200` Appointment object. |
-| `PATCH /api/appointments/{id}/` | Receptionist, Admin | `{ provider, department, visit_type, scheduled_start, scheduled_end, notes }` (partial; reschedule) | `200` Appointment object. |
-| `POST /api/appointments/{id}/status/` | Receptionist, Admin | `{ "status": "Arrived" \| "Checked-in" \| "Completed" \| "Cancelled" \| "No-show", "reason": "..." }` | `200` Appointment object. `reason` mandatory for Cancelled/No-show. Only valid transitions accepted (see data-model.md §4); invalid transitions return `400`. |
+| `GET /api/appointments/` | Receptionist, Admin (all); Doctor (own only); Nurse (own department, read-only) | `?date=&date_from=&date_to=&patient=&provider=&department=&status=&search=&page=&ordering=` (`search=` matches patient MRN exact or name, min 3 chars) | Paginated: `{ id, patient { id, mrn, full_name }, provider { id, staff_id, full_name }, department, visit_type, scheduled_start, scheduled_end, duration_minutes, status, status_reason, notes, arrived_at, created_by, created_at }`. Default ordering `scheduled_start`. No national_id in any form (FR-016). |
+| `POST /api/appointments/` | Receptionist, Admin | `{ patient, provider, visit_type, scheduled_start, duration_minutes?, scheduled_end?, department?, notes? }` | `201` Appointment object. Conflict rules validated server-side (D-03: no overlap for the same provider or the same patient; only Scheduled / Arrived block a slot). |
+| `GET /api/appointments/{id}/` | Receptionist, Admin; Doctor (own); Nurse (own department) | — | `200` Appointment object. |
+| `PATCH /api/appointments/{id}/` | Receptionist, Admin | Partial; scheduling fields only while Scheduled (reschedule re-checks conflicts, past rule, slot grid) | `200` Appointment object. |
+| `POST /api/appointments/{id}/check-in/` | Receptionist, Admin | — | `200` Appointment object (Arrived, `arrived_at` set). Only inside the window 30 minutes before to 30 minutes after start (D-11); refused outside it. |
+| `POST /api/appointments/{id}/complete/` | Receptionist, Admin; Doctor (own appointments) | — | `200` Appointment object (Completed). Only from Arrived. |
+| `POST /api/appointments/{id}/cancel/` | Receptionist, Admin | `{ "reason": "..." }` | `200` Appointment object (Cancelled). From Scheduled or Arrived; `reason` mandatory (D-05). The slot is freed. |
+| `POST /api/appointments/{id}/no-show/` | Receptionist, Admin | `{ "reason": "..." }` | `200` Appointment object (No-show). From Scheduled only, marked manually (D-12); `reason` mandatory. |
 
-No delete endpoint; cancellation is the retirement path.
+No delete endpoint; cancellation is the retirement path. Terminal states (Completed / Cancelled / No-show) accept no further change. On patient merge (Admin-only, §7), the losing record's appointments re-point to the surviving record with an `appointment.repointed` audit event per appointment (D-15); the merge is refused if re-pointing would double-book the survivor.
 
 ## 9. `/api/encounters/` — Encounters (P0, M05; spec not yet written)
 

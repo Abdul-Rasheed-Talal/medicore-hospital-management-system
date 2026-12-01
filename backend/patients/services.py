@@ -25,11 +25,11 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from appointments.services import repoint_appointments_for_merge
 from audit.services import record_event
 
 from .crypto import hash_national_id, mask_national_id, normalize_national_id
 from .models import DuplicateCandidate, Patient, PatientCorrection
-
 MAX_REGISTRATION_ATTEMPTS = 4
 
 
@@ -400,7 +400,9 @@ def change_patient_status(*, user, patient, status, reason):
 def merge_patients(*, user, kept, losing, reason):
     """Merge two records (US3-5, FR-007/FR-009). Admin only (enforced by
     the view). The losing record becomes Merged and points at the
-    surviving record; it is never hard-deleted."""
+    surviving record; it is never hard-deleted. The losing record's
+    appointments re-point to the survivor (Spec 004 D-15) — inside the
+    same transaction, so a refused re-point rolls the whole merge back."""
     if not (reason or "").strip():
         raise DRFValidationError(
             {"reason": "A reason is required when merging patient records."}
@@ -421,6 +423,10 @@ def merge_patients(*, user, kept, losing, reason):
             }
         )
     with transaction.atomic():
+        # Spec 004 D-15: appointments belong to the person, not the
+        # duplicate record. Raises before any change if re-pointing
+        # would double-book the survivor.
+        repoint_appointments_for_merge(user=user, kept=kept, losing=losing)
         losing.status = Patient.Status.MERGED
         losing.merged_into = kept
         losing.status_reason = reason.strip()
