@@ -523,12 +523,14 @@ and exact fields are decided by the organization/billing specs.
 - **OQ-5 — Staff code format.** No format is decided for `staff_code`
   (unlike MRN, which is fully specified). The organization spec must define
   it.
-- **OQ-6 — National ID in history payloads.** `DuplicateCandidate.
-  new_registration_data` and `PatientCorrection.old_value/new_value` must
-  never store the full national_id in plaintext. Whether they store the
-  masked form, the hash, or omit the field entirely is not decided — the
-  patients implementation must pick one and record it; masked form is the
-  working assumption.
+- **OQ-6 — National ID in history payloads. RESOLVED 2026-12-01
+  (M3-T06 review):** `DuplicateCandidate.new_registration_data` stores
+  the masked form (`national_id_masked`, last 4 digits) plus the
+  deterministic hash (`national_id_hash`) — never the 13 digits in
+  plaintext. `PatientCorrection.old_value/new_value` store the masked
+  form only for national_id changes. Verified by
+  `test_duplicate_candidate_snapshot_stores_no_plaintext_national_id`
+  and the correction tests in `backend/patients/tests/`.
 - **OQ-7 — Lab test catalogue.** Whether lab tests come from a managed
   catalogue entity or free text is not decided; the laboratory spec must
   decide. The model uses `test_name` text until then.

@@ -213,18 +213,26 @@ their workflows are specified.
   "code": "duplicate_candidate",
   "candidates": [
     { "patient_id": "uuid", "mrn": "MC-2026-000123", "full_name": "Ahmed Raza",
-      "date_of_birth": "1990-05-14", "matched_on": "name_dob" }
+      "date_of_birth": "1990-05-14", "matched_on": "name_dob", "blocking": true }
   ],
   "duplicate_review_id": "uuid",
+  "duplicate_review_ids": ["uuid"],
   "blocking": true
 }
 ```
 
-  A phone-only match returns a non-blocking warning instead: the registration
-  proceeds with `201` and a `warnings` array containing the phone-match
-  candidate. The client then calls `POST .../duplicate-review/` (see §7.5)
-  to resolve a blocking warning with a decision + reason; only then may the
-  registration be re-submitted/confirmed. No fuzzy matching in v1.
+  `duplicate_review_id` is the first blocking candidate's review id;
+  `duplicate_review_ids` lists every blocking candidate's review id, in
+  the same order as `candidates` (clients pair them by index). A phone-only
+  match returns a non-blocking warning instead: the registration proceeds
+  with `201` and a `warnings` array containing the phone-match candidate.
+  The client then calls `POST .../duplicate-review/` (see §7.5) to resolve
+  a blocking warning with a decision + reason; only then may the
+  registration be re-submitted — by repeating `POST /api/patients/` with
+  the same payload plus `duplicate_review_ids` (the resolved review ids).
+  Resolving "different person" for a national_id match is refused (a CNIC /
+  B-Form number belongs to one person — correct the existing record
+  instead); the refusal is a `400`. No fuzzy matching in v1.
 
 ### 7.2 Search/list — `GET /api/patients/`
 
@@ -280,9 +288,9 @@ permitted roles receive `national_id_masked` only (last 4 digits visible).
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
 | `PATCH /api/patients/{id}/` | Receptionist, Admin | Partial demographics (any of the §7.1 fields except `mrn`; `national_id` change is allowed but re-checks uniqueness and is audited) | `200` Patient object. Each changed field writes a PatientCorrection row (old/new value, author, timestamp). |
-| `POST /api/patients/{id}/duplicate-review/` | Receptionist (own warning), Admin | `{ "duplicate_review_id": "uuid", "decision": "different_person" \| "same_person", "reason": "..." }` | `200 { "decision": "...", "patient_id": "uuid or null" }`. `reason` is mandatory. "different_person" allows the registration to proceed; "same_person" blocks creation and returns the existing patient. |
+| `POST /api/patients/{id}/duplicate-review/` | Receptionist (own warning), Admin | `{ "duplicate_review_id": "uuid", "decision": "different_person" \| "same_person", "reason": "..." }` | `200 { "decision": "...", "patient_id": "uuid or null" }`. `reason` is mandatory. "different_person" allows the registration to proceed (re-submit with `duplicate_review_ids`); "same_person" blocks creation and returns the existing patient. "different_person" on a national_id match is refused (`400`) — a CNIC / B-Form number belongs to one person. |
 | `GET /api/patients/{id}/corrections/` | Receptionist, Admin; Doctor (read-only, for patients they may view) | `?page=` | Paginated: `{ id, field, old_value, new_value, author, created_at }`. National_id values are masked here. |
-| `GET /api/patients/{id}/duplicates/` | Receptionist, Admin | `?page=` | Paginated duplicate-review history for this patient. |
+| `GET /api/patients/{id}/duplicates/` | Receptionist, Admin, Doctor (read-only, for patients they may view — Spec 001 permissions table) | `?page=` | Paginated duplicate-review history for this patient. |
 | `POST /api/patients/{id}/merge/` | Admin only | `{ "losing_patient_id": "uuid", "reason": "..." }` | `200 { "kept_mrn": "...", "archived_mrn": "..." }`. The losing record's status becomes Merged (never deleted); kept MRN, archived MRN, reason, and actor are recorded. `reason` mandatory. |
 | `POST /api/patients/{id}/status/` | Receptionist, Admin | `{ "status": "Inactive" \| "Archived", "reason": "..." }` | `200` Patient object. `reason` mandatory. Status `Merged` cannot be set here (merge endpoint only). |
 
@@ -411,14 +419,18 @@ list in §14.2).
   compatibility needs justify it". This contract adopts unversioned `/api/`
   for the single browser client. Confirm whether `/api/v1/` should be
   adopted from the start to avoid a later breaking change.
-- **OQ-2 — Duplicate-review confirmation flow.** §7.1/§7.5 assume a
-  two-step flow (409 → duplicate-review → re-submit). The alternative is a
-  single `POST /api/patients/` with a `duplicate_review_id` + decision in
-  the same call. Spec 001 does not fix the HTTP shape; the patients
-  implementation must pick one and amend this contract.
-- **OQ-3 — `sex` vs `gender` field name.** Spec 001 D-11 says field
-  `sex` / `gender`. This contract uses `sex` (matching the Spec 001
-  data-model). Confirm the API field name before implementation.
+- **OQ-2 — Duplicate-review confirmation flow. RESOLVED 2026-12-01
+  (M3-T06 review):** the two-step flow is adopted — `409` with the
+  candidate payload, then `POST .../duplicate-review/` with a decision +
+  mandatory reason, then re-submit `POST /api/patients/` with
+  `duplicate_review_ids` (the resolved review ids). The single-call
+  alternative is rejected: the review decision and the registration are
+  separate auditable acts, and the re-submit keeps the 409 payload as the
+  single source of the candidates. See §7.1/§7.5 as amended.
+- **OQ-3 — `sex` vs `gender` field name. RESOLVED 2026-12-01 (M3-T06
+  review):** the API field is `sex` (Male / Female / Other), matching the
+  Spec 001 data-model; the UI labels it "Gender". No `gender` field exists
+  on the API.
 - **OQ-4 — Admin password reset behaviour.** Whether `POST
   /api/users/{id}/reset-password/` sets an admin-chosen password or
   generates one (and how it reaches the user) is not decided, and depends
