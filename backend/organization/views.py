@@ -130,12 +130,19 @@ class DepartmentViewSet(_OrganizationViewSet):
     def referenced_by(self, obj):
         staff_count = StaffProfile.objects.filter(department=obj).count()
         service_count = Service.objects.filter(department=obj).count()
-        if staff_count or service_count:
+        # Appointments link the department (M4): a department with
+        # appointments cannot be deleted either (FR-005).
+        from appointments.models import Appointment
+
+        appointment_count = Appointment.objects.filter(department=obj).count()
+        if staff_count or service_count or appointment_count:
             parts = []
             if staff_count:
                 parts.append(f"{staff_count} staff profile(s)")
             if service_count:
                 parts.append(f"{service_count} service(s)")
+            if appointment_count:
+                parts.append(f"{appointment_count} appointment(s)")
             return (
                 "Cannot delete this department: it is still linked to "
                 + " and ".join(parts)
@@ -181,12 +188,24 @@ class ServiceCategoryViewSet(_OrganizationViewSet):
 
 
 class VisitTypeViewSet(_OrganizationViewSet):
-    """Visit types (User Story 3, FR-004). No records reference them yet —
-    appointments (M4) will; the refusal hook stays for then."""
+    """Visit types (User Story 3, FR-004). A visit type with appointments
+    cannot be deleted (Spec 003 US4 scenario 2, deferred to M4)."""
 
     queryset = VisitType.objects.all()
     serializer_class = VisitTypeSerializer
     audit_prefix = "organization.visit_type"
+
+    def referenced_by(self, obj):
+        from appointments.models import Appointment
+
+        count = Appointment.objects.filter(visit_type=obj).count()
+        if count:
+            return (
+                f"Cannot delete this visit type: {count} appointment(s) "
+                "still use it. Deactivate it instead — existing records "
+                "keep their link."
+            )
+        return None
 
 
 class ServiceViewSet(_OrganizationViewSet):
