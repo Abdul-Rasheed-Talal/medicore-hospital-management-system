@@ -24,12 +24,15 @@ const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'E2EAdminPass123'
 test('admin sets up the hospital: department, staff member, service', async ({
   page,
 }) => {
+  // "A " prefix: the list pages sort by name and paginate at 20,
+  // and the shared dev DB already holds 30+ departments — without it
+  // a fresh record can sort onto page 2 and its row is never visible.
   const suffix = Date.now().toString().slice(-6)
-  const deptName = `E2E Outpatient ${suffix}`
+  const deptName = `A E2E Outpatient ${suffix}`
   const deptCode = `E2E${suffix}`
-  const staffName = `E2E Dr ${suffix}`
+  const staffName = `A E2E Dr ${suffix}`
   const categoryName = `E2E Consultation ${suffix}`
-  const serviceName = `E2E General Consultation ${suffix}`
+  const serviceName = `A E2E General Consultation ${suffix}`
   const serviceCode = `E2E-SVC-${suffix}`
 
   // Sign in as the seeded E2E admin.

@@ -4,9 +4,9 @@ import { ApiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { Button } from '@/components/ui/button'
 import {
-  listDepartments,
-  listStaff,
-  listVisitTypes,
+  listAllDepartments,
+  listAllStaff,
+  listAllVisitTypes,
   type Department,
   type StaffProfile,
   type VisitType,
@@ -123,6 +123,10 @@ export default function AppointmentsPage() {
       setError(null)
       try {
         const data = await listAppointments(params)
+        // Ignore a stale response: a newer load (e.g. a date change
+        // fired while this one was in flight) has superseded this call,
+        // and applying its results would show the wrong day (M4-T05).
+        if (lastParams.current !== params) return
         setAppointments(data.results)
         setTotal(data.count)
         setHasNext(data.next !== null)
@@ -149,18 +153,20 @@ export default function AppointmentsPage() {
 
   // Reference data for the filters and the booking form. Only
   // Receptionist/Admin see the provider/department filters or the
-  // booking form, so only they need these lists.
+  // booking form, so only they need these lists. The lists are fetched
+  // in full (every page): a picker that only saw page 1 would hide
+  // doctors once there were more than 20 active staff (M4-T05).
   useEffect(() => {
     if (!canWrite) return
     void Promise.all([
-      listDepartments({ is_active: true }),
-      listStaff({ status: 'active' }),
-      listVisitTypes({ is_active: true }),
+      listAllDepartments({ is_active: true }),
+      listAllStaff({ status: 'active' }),
+      listAllVisitTypes({ is_active: true }),
     ])
-      .then(([deptPage, staffPage, typePage]) => {
-        setDepartments(deptPage.results)
-        setStaff(staffPage.results)
-        setVisitTypes(typePage.results)
+      .then(([departments, staff, visitTypes]) => {
+        setDepartments(departments)
+        setStaff(staff)
+        setVisitTypes(visitTypes)
       })
       .catch(() => {
         // The schedule still loads; the form shows empty pickers and

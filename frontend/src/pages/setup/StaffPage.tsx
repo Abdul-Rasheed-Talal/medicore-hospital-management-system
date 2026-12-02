@@ -6,7 +6,7 @@ import {
   BLOOD_GROUPS,
   createStaff,
   getStaffStatusHistory,
-  listDepartments,
+  listAllDepartments,
   listStaff,
   listUsers,
   roleLabel,
@@ -78,12 +78,14 @@ export default function StaffPage() {
     setLoading(true)
     setError(null)
     try {
-      const [staffPage, departmentsPage] = await Promise.all([
+      const [staffPage, departments] = await Promise.all([
         listStaff(filter === 'all' ? undefined : { status: filter }),
-        listDepartments({ is_active: true }),
+        // The department picker needs the whole list, not just page 1
+        // (M4-T05): a department past the first 20 could not be picked.
+        listAllDepartments({ is_active: true }),
       ])
       setStaff(staffPage.results)
-      setDepartments(departmentsPage.results)
+      setDepartments(departments)
       if (admin) {
         try {
           const usersPage = await listUsers()

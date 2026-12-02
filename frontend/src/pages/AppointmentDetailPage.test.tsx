@@ -399,6 +399,44 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
     )
   })
 
+  it('reschedules with a changed duration and sends it in the diff', async () => {
+    const user = userEvent.setup()
+    const appt = appointmentSoon()
+    vi.mocked(getAppointment).mockResolvedValue(appt)
+    vi.mocked(rescheduleAppointment).mockResolvedValue({
+      ...appt,
+      scheduled_start: '2026-12-03T05:00:00Z',
+      scheduled_end: '2026-12-03T06:00:00Z',
+      duration_minutes: 60,
+    })
+    renderDetail()
+    await waitFor(() =>
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText('Duration') as HTMLSelectElement).value,
+      ).toBe('30'),
+    )
+    fireEvent.change(screen.getByLabelText('New date'), {
+      target: { value: '2026-12-03' },
+    })
+    await user.selectOptions(screen.getByLabelText('New time'), '10:00')
+    await user.selectOptions(screen.getByLabelText('Duration'), '60')
+    await user.click(
+      screen.getByRole('button', { name: 'Reschedule appointment' }),
+    )
+    await waitFor(() =>
+      expect(vi.mocked(rescheduleAppointment)).toHaveBeenCalledWith(
+        appt.id,
+        {
+          scheduled_start: new Date('2026-12-03T10:00:00+05:00').toISOString(),
+          duration_minutes: 60,
+        },
+      ),
+    )
+  })
+
   it('shows the backend conflict error on a failed reschedule (US3-2)', async () => {
     const user = userEvent.setup()
     const appt = appointmentSoon()
@@ -446,9 +484,46 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
       screen.queryByRole('form', { name: 'Reschedule appointment' }),
     ).not.toBeInTheDocument()
   })
+
+  it('offers no reschedule form on a terminal appointment (US3-4)', async () => {
+    const appt = {
+      ...appointmentSoon(),
+      status: 'Cancelled' as const,
+      status_reason: 'Patient called off',
+    }
+    vi.mocked(getAppointment).mockResolvedValue(appt)
+    renderDetail()
+    await waitFor(() =>
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument(),
+    )
+    expect(
+      screen.queryByRole('form', { name: 'Reschedule appointment' }),
+    ).not.toBeInTheDocument()
+  })
 })
 
 describe('AppointmentDetailPage — role gates (Spec 004 permissions table)', () => {
+  it('Doctor on a Scheduled appointment sees no action buttons or reschedule form', async () => {
+    currentUser = doctorUser
+    vi.mocked(getAppointment).mockResolvedValue(appointmentSoon())
+    renderDetail()
+    await waitFor(() =>
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument(),
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Check in' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Cancel appointment' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Mark no-show' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('form', { name: 'Reschedule appointment' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('Doctor on an Arrived appointment can mark it Completed', async () => {
     const user = userEvent.setup()
     currentUser = doctorUser

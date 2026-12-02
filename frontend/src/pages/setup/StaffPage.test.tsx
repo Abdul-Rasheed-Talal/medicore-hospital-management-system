@@ -8,7 +8,7 @@ import type { SessionUser } from '@/context/AuthContext'
 import {
   createStaff,
   getStaffStatusHistory,
-  listDepartments,
+  listAllDepartments,
   listStaff,
   listUsers,
   updateStaff,
@@ -57,7 +57,7 @@ vi.mock('@/lib/organization', async (importOriginal) => {
     ...original,
     createStaff: vi.fn(),
     getStaffStatusHistory: vi.fn(),
-    listDepartments: vi.fn(),
+    listAllDepartments: vi.fn(),
     listStaff: vi.fn(),
     listUsers: vi.fn(),
     updateStaff: vi.fn(),
@@ -129,9 +129,9 @@ describe('StaffPage', () => {
   beforeEach(() => {
     currentUser = adminUser
     vi.mocked(listStaff).mockReset().mockResolvedValue(staffPageAdmin)
-    vi.mocked(listDepartments)
+    vi.mocked(listAllDepartments)
       .mockReset()
-      .mockResolvedValue(departmentsPage)
+      .mockResolvedValue(departmentsPage.results)
     vi.mocked(listUsers).mockReset().mockResolvedValue({
       count: 0,
       next: null,
@@ -245,5 +245,35 @@ describe('StaffPage', () => {
         screen.getByText('Department is required for clinical roles.'),
       ).toBeInTheDocument(),
     )
+  })
+
+  it('offers every department in the picker, not just page 1 (M4-T05)', async () => {
+    // The picker reads the full department list (listAllDepartments):
+    // a department past the first 20 must still be pickable when
+    // creating staff.
+    vi.mocked(listAllDepartments).mockResolvedValue([
+      ...departmentsPage.results,
+      {
+        id: 2,
+        name: 'Second Page Dept',
+        code: 'SPD',
+        description: '',
+        is_active: true,
+        created_by: 'admin',
+        created_at: '2026-11-26T00:00:00Z',
+        updated_at: '2026-11-26T00:00:00Z',
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByText('New staff member'))
+    const departmentSelect = screen.getByLabelText(
+      'Department',
+    ) as HTMLSelectElement
+    const options = Array.from(departmentSelect.options).map(
+      (o) => o.textContent,
+    )
+    expect(options).toContain('Outpatient (OPD)')
+    expect(options).toContain('Second Page Dept (SPD)')
   })
 })

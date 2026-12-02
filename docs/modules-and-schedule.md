@@ -37,7 +37,7 @@ starts, finishes, or a decision changes it.
 | M1 | Auth & RBAC | 002 | **Complete — tagged M1-v1.0.0** 2026-11-27 on `cbfc7f0` (PR #12 merge) | M1-v1.0.0 |
 | M2 | Hospital Setup | 003 | Spec 003 **Approved** 2026-11-25 (D-08–D-15); T03 backend merged 2026-11-26 (upstream PR #11); T04 frontend merged 2026-11-27 (upstream PR #13, main `307375f`); T05 tests merged 2026-11-28 (upstream PR #14, main `b249347`); T06 review merged 2026-11-28 (upstream PR #15, main `d3c4cf3`). **Complete — tagged M2-v1.0.0** 2026-11-28 on `d3c4cf3` (PR #15 merge) | M2-v1.0.0 |
 | M3 | Patient Registration | 001 | **Approved** 2026-11-22 (D-01–D-13); T03 backend merged 2026-11-29 (upstream PR #16, main `545c07a`); T04 frontend merged 2026-11-29 (upstream PR #17, main `d0ebaf7`); T05 tests merged 2026-11-30 (upstream PR #19, main `3e244ff`); T06 review merged 2026-12-01 (upstream PR #20, main `f853ce6`); **Complete, tagged M3-v1.0.0 on `f853ce6`** | M3-v1.0.0 |
-| M4 | Appointments | 004 | Spec 004 **Approved** 2026-11-29 (D-09–D-15); merged 2026-11-29 (upstream PR #18, main `41bd18b`); T03 backend merged 2026-12-01 (upstream PR #21, main `91a0065`); T04 frontend in progress 2026-12-02 | — |
+| M4 | Appointments | 004 | Spec 004 **Approved** 2026-11-29 (D-09–D-15); merged 2026-11-29 (upstream PR #18, main `41bd18b`); T03 backend merged 2026-12-01 (upstream PR #21, main `91a0065`); T04 frontend merged 2026-12-02 (upstream PR #22, main `15a7dd5`); T05 tests in progress 2026-12-02 | — |
 | M5 | Encounters | 005 | Spec draft, awaiting approval | — |
 | M6 | Laboratory | 007 | **Decided 2026-11-22: Laboratory** is the P1 supporting module | — |
 | M7 | Prescription | 006 | Spec draft, awaiting approval — own module (owner decision 2026-11-22) | — |
@@ -85,7 +85,8 @@ model + MRN; `M3-T03-B`: registration API + duplicate review).
 - **M3-T05** — Tests: patient E2E journey + coverage gaps. **Done**, merged 2026-11-30 (upstream PR #19, main `3e244ff`; all 4 CI checks green).
 - **M3-T06** — Review/converge: verify Spec 001 against T03/T04/T05, fix gaps test-first, amend api-contract/data-model for the duplicate-review flow choices. **Done 2026-12-01** — no behaviour gaps, 15 new probe tests; module complete, tagged M3-v1.0.0 on `f853ce6` (upstream PR #20).
 - **M4-T03** — Appointments backend (Appointment model + API, conflict rules, check-in window, status transitions, merge re-pointing, visit-type/department deletion refusal). **Done**, merged 2026-12-01 (upstream PR #21, main `91a0065`; all 4 CI checks green).
-- **M4-T04** — Appointments frontend (schedule list + booking form, appointment detail with check-in/complete/cancel/no-show/reschedule). **In progress 2026-12-02.**
+- **M4-T04** — Appointments frontend (schedule list + booking form, appointment detail with check-in/complete/cancel/no-show/reschedule). **Done**, merged 2026-12-02 (upstream PR #22, main `15a7dd5`; all 4 CI checks green).
+- **M4-T05** — Tests: appointments gap tests + appointments E2E journey. **In progress 2026-12-02.**
 
 ## Daily schedule
 
