@@ -2,6 +2,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { canSearchPatients } from '@/lib/patients'
+import { canViewAppointments } from '@/lib/appointments'
 import { Button } from '@/components/ui/button'
 
 /** Shared page shell: header with navigation, then the page content. */
@@ -28,6 +29,11 @@ export default function Layout() {
             {user && canSearchPatients(user.role) && (
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/patients">Patients</Link>
+              </Button>
+            )}
+            {user && canViewAppointments(user.role) && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/appointments">Appointments</Link>
               </Button>
             )}
             {user && (
