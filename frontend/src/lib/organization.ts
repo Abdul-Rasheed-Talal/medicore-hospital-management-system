@@ -166,10 +166,37 @@ function query(params: Record<string, string | undefined>): string {
 
 // --- Departments (FR-001) ---
 
-export function listDepartments(params?: { is_active?: boolean }) {
+export function listDepartments(params?: {
+  is_active?: boolean
+  page?: number
+}) {
   return api<Paginated<Department>>(
-    `/api/departments/${query({ is_active: params?.is_active?.toString() })}`,
+    `/api/departments/${query({
+      is_active: params?.is_active?.toString(),
+      page: params?.page?.toString(),
+    })}`,
   )
+}
+
+/** Fetch every page of a paginated reference list (M4-T05): the
+ * booking form's pickers need the whole list — page 1 alone hides
+ * records once there are more than 20, so a doctor past page 1 could
+ * not be booked from the UI. */
+async function listAll<T>(
+  fetchPage: (page: number) => Promise<Paginated<T>>,
+): Promise<T[]> {
+  const all: T[] = []
+  let page = 1
+  for (;;) {
+    const data = await fetchPage(page)
+    all.push(...data.results)
+    if (data.next === null) return all
+    page += 1
+  }
+}
+
+export function listAllDepartments(params?: { is_active?: boolean }) {
+  return listAll((page) => listDepartments({ ...params, page }))
 }
 
 export function createDepartment(data: DepartmentInput) {
@@ -195,10 +222,20 @@ export function deleteDepartment(id: number) {
 
 // --- Service categories (FR-004) ---
 
-export function listServiceCategories(params?: { is_active?: boolean }) {
+export function listServiceCategories(params?: {
+  is_active?: boolean
+  page?: number
+}) {
   return api<Paginated<ServiceCategory>>(
-    `/api/service-categories/${query({ is_active: params?.is_active?.toString() })}`,
+    `/api/service-categories/${query({
+      is_active: params?.is_active?.toString(),
+      page: params?.page?.toString(),
+    })}`,
   )
+}
+
+export function listAllServiceCategories(params?: { is_active?: boolean }) {
+  return listAll((page) => listServiceCategories({ ...params, page }))
 }
 
 export function createServiceCategory(data: ServiceCategoryInput) {
@@ -224,10 +261,20 @@ export function deleteServiceCategory(id: number) {
 
 // --- Visit types (FR-004) ---
 
-export function listVisitTypes(params?: { is_active?: boolean }) {
+export function listVisitTypes(params?: {
+  is_active?: boolean
+  page?: number
+}) {
   return api<Paginated<VisitType>>(
-    `/api/visit-types/${query({ is_active: params?.is_active?.toString() })}`,
+    `/api/visit-types/${query({
+      is_active: params?.is_active?.toString(),
+      page: params?.page?.toString(),
+    })}`,
   )
+}
+
+export function listAllVisitTypes(params?: { is_active?: boolean }) {
+  return listAll((page) => listVisitTypes({ ...params, page }))
 }
 
 export function createVisitType(data: VisitTypeInput) {
@@ -282,10 +329,20 @@ export function deleteService(id: number) {
 
 // --- Staff (FR-002, FR-011) ---
 
-export function listStaff(params?: { status?: StaffStatus }) {
+export function listStaff(params?: {
+  status?: StaffStatus
+  page?: number
+}) {
   return api<Paginated<StaffProfile>>(
-    `/api/staff/${query({ status: params?.status })}`,
+    `/api/staff/${query({
+      status: params?.status,
+      page: params?.page?.toString(),
+    })}`,
   )
+}
+
+export function listAllStaff(params?: { status?: StaffStatus }) {
+  return listAll((page) => listStaff({ ...params, page }))
 }
 
 export function createStaff(data: StaffInput) {

@@ -9,10 +9,10 @@ import {
   createService,
   createServiceCategory,
   createVisitType,
-  listDepartments,
-  listServiceCategories,
+  listAllDepartments,
+  listAllServiceCategories,
+  listAllVisitTypes,
   listServices,
-  listVisitTypes,
 } from '@/lib/organization'
 
 const adminUser: SessionUser = {
@@ -59,10 +59,10 @@ vi.mock('@/lib/organization', async (importOriginal) => {
     deleteService: vi.fn(),
     deleteServiceCategory: vi.fn(),
     deleteVisitType: vi.fn(),
-    listDepartments: vi.fn(),
-    listServiceCategories: vi.fn(),
+    listAllDepartments: vi.fn(),
+    listAllServiceCategories: vi.fn(),
     listServices: vi.fn(),
-    listVisitTypes: vi.fn(),
+    listAllVisitTypes: vi.fn(),
     updateService: vi.fn(),
     updateServiceCategory: vi.fn(),
     updateVisitType: vi.fn(),
@@ -150,11 +150,11 @@ describe('ServicesPage', () => {
   beforeEach(() => {
     currentUser = adminUser
     vi.mocked(listServices).mockReset().mockResolvedValue(servicesPage)
-    vi.mocked(listServiceCategories)
+    vi.mocked(listAllServiceCategories)
       .mockReset()
-      .mockResolvedValue(categoriesPage)
-    vi.mocked(listVisitTypes).mockReset().mockResolvedValue(visitTypesPage)
-    vi.mocked(listDepartments).mockReset().mockResolvedValue(departmentsPage)
+      .mockResolvedValue(categoriesPage.results)
+    vi.mocked(listAllVisitTypes).mockReset().mockResolvedValue(visitTypesPage.results)
+    vi.mocked(listAllDepartments).mockReset().mockResolvedValue(departmentsPage.results)
     vi.mocked(createService).mockReset()
     vi.mocked(createServiceCategory).mockReset()
     vi.mocked(createVisitType).mockReset()
@@ -194,7 +194,7 @@ describe('ServicesPage', () => {
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Visit types' }))
     expect(await screen.findByText('First visit')).toBeInTheDocument()
-    expect(listVisitTypes).toHaveBeenCalled()
+    expect(listAllVisitTypes).toHaveBeenCalled()
   })
 
   it('hides all mutation controls from non-Admin roles', async () => {
@@ -227,29 +227,24 @@ describe('ServicesPage', () => {
 
   it('hides a deactivated category from the new-service form (FR-005)', async () => {
     const user = userEvent.setup()
-    vi.mocked(listServiceCategories).mockResolvedValue({
-      count: 2,
-      next: null,
-      previous: null,
-      results: [
-        {
-          id: 1,
-          name: 'Consultation',
-          is_active: true,
-          created_by: 'admin',
-          created_at: '2026-11-26T00:00:00Z',
-          updated_at: '2026-11-26T00:00:00Z',
-        },
-        {
-          id: 2,
-          name: 'Imaging',
-          is_active: false,
-          created_by: 'admin',
-          created_at: '2026-11-26T00:00:00Z',
-          updated_at: '2026-11-26T00:00:00Z',
-        },
-      ],
-    })
+    vi.mocked(listAllServiceCategories).mockResolvedValue([
+      {
+        id: 1,
+        name: 'Consultation',
+        is_active: true,
+        created_by: 'admin',
+        created_at: '2026-11-26T00:00:00Z',
+        updated_at: '2026-11-26T00:00:00Z',
+      },
+      {
+        id: 2,
+        name: 'Imaging',
+        is_active: false,
+        created_by: 'admin',
+        created_at: '2026-11-26T00:00:00Z',
+        updated_at: '2026-11-26T00:00:00Z',
+      },
+    ])
     renderPage()
     await user.click(await screen.findByText('New service'))
     const categorySelect = screen.getByLabelText('Category')
@@ -267,29 +262,24 @@ describe('ServicesPage', () => {
 
   it('keeps a deactivated category when editing the service that uses it', async () => {
     const user = userEvent.setup()
-    vi.mocked(listServiceCategories).mockResolvedValue({
-      count: 2,
-      next: null,
-      previous: null,
-      results: [
-        {
-          id: 1,
-          name: 'Consultation',
-          is_active: true,
-          created_by: 'admin',
-          created_at: '2026-11-26T00:00:00Z',
-          updated_at: '2026-11-26T00:00:00Z',
-        },
-        {
-          id: 2,
-          name: 'Imaging',
-          is_active: false,
-          created_by: 'admin',
-          created_at: '2026-11-26T00:00:00Z',
-          updated_at: '2026-11-26T00:00:00Z',
-        },
-      ],
-    })
+    vi.mocked(listAllServiceCategories).mockResolvedValue([
+      {
+        id: 1,
+        name: 'Consultation',
+        is_active: true,
+        created_by: 'admin',
+        created_at: '2026-11-26T00:00:00Z',
+        updated_at: '2026-11-26T00:00:00Z',
+      },
+      {
+        id: 2,
+        name: 'Imaging',
+        is_active: false,
+        created_by: 'admin',
+        created_at: '2026-11-26T00:00:00Z',
+        updated_at: '2026-11-26T00:00:00Z',
+      },
+    ])
     vi.mocked(listServices).mockResolvedValue({
       count: 1,
       next: null,

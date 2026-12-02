@@ -86,6 +86,27 @@ describe('appointments API client', () => {
     expect(url).toContain('page=2')
   })
 
+  it('lists appointments with the date-range, department and patient params', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { count: 0, next: null, previous: null, results: [] }),
+    )
+    await listAppointments({
+      date_from: '2026-12-02',
+      date_to: '2026-12-05',
+      department: 2,
+      patient: '11111111-1111-1111-1111-111111111111',
+      page_size: 20,
+      ordering: '-scheduled_start',
+    })
+    const url = String(fetchMock.mock.calls[0][0])
+    expect(url).toContain('date_from=2026-12-02')
+    expect(url).toContain('date_to=2026-12-05')
+    expect(url).toContain('department=2')
+    expect(url).toContain('patient=11111111-1111-1111-1111-111111111111')
+    expect(url).toContain('page_size=20')
+    expect(url).toContain('ordering=-scheduled_start')
+  })
+
   it('gets one appointment by id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, appointment))
     const result = await getAppointment(appointment.id)

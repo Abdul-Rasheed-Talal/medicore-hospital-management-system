@@ -5,6 +5,8 @@ import {
   createStaff,
   deleteDepartment,
   getStaffStatusHistory,
+  listAllServiceCategories,
+  listAllStaff,
   listDepartments,
   listServices,
   listStaff,
@@ -122,6 +124,80 @@ describe('organization API client', () => {
     await listStaff({ status: 'active' })
     expect(fetch).toHaveBeenCalledWith(
       '/api/staff/?status=active',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+  })
+
+  it('listAllStaff follows the next links across pages (M4-T05)', async () => {
+    // The staff list paginates at 20: a picker that only read page 1
+    // would hide doctors once there were more than 20 active staff.
+    const doctor = (id: number, name: string) => ({
+      id,
+      staff_id: `STF-2026-${String(id).padStart(4, '0')}`,
+      full_name: name,
+      job_title: 'Doctor',
+      department: 2,
+      role: 'doctor',
+      user: null,
+      status: 'active',
+      created_by: null,
+      created_at: '2026-11-26T00:00:00Z',
+      updated_at: '2026-11-26T00:00:00Z',
+    })
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          count: 2,
+          next: 'http://testserver/api/staff/?status=active&page=2',
+          previous: null,
+          results: [doctor(5, 'Dr Page One')],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          count: 2,
+          next: null,
+          previous: 'http://testserver/api/staff/?status=active',
+          results: [doctor(6, 'Dr Page Two')],
+        }),
+      )
+    const all = await listAllStaff({ status: 'active' })
+    expect(all).toHaveLength(2)
+    expect(all.map((d) => d.full_name)).toEqual([
+      'Dr Page One',
+      'Dr Page Two',
+    ])
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      '/api/staff/?status=active&page=2',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+  })
+
+  it('listAllServiceCategories returns the single page as-is (M4-T05)', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse(200, {
+        count: 1,
+        next: null,
+        previous: null,
+        results: [
+          {
+            id: 1,
+            name: 'Consultation',
+            is_active: true,
+            created_by: 'admin',
+            created_at: '2026-11-26T00:00:00Z',
+            updated_at: '2026-11-26T00:00:00Z',
+          },
+        ],
+      }),
+    )
+    const all = await listAllServiceCategories()
+    expect(all).toHaveLength(1)
+    expect(all[0].name).toBe('Consultation')
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/service-categories/?page=1',
       expect.objectContaining({ credentials: 'include' }),
     )
   })

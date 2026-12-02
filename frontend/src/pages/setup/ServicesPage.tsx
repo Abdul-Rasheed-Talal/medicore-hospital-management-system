@@ -9,10 +9,10 @@ import {
   deleteService,
   deleteServiceCategory,
   deleteVisitType,
-  listDepartments,
-  listServiceCategories,
+  listAllDepartments,
+  listAllServiceCategories,
+  listAllVisitTypes,
   listServices,
-  listVisitTypes,
   updateService,
   updateServiceCategory,
   updateVisitType,
@@ -292,17 +292,20 @@ export default function ServicesPage() {
     if (!hasLoadedRef.current) setLoading(true)
     setError(null)
     try {
-      const [servicesPage, categoriesPage, visitTypesPage, departmentsPage] =
+      const [servicesPage, categories, visitTypes, departments] =
         await Promise.all([
           listServices(),
-          listServiceCategories(),
-          listVisitTypes(),
-          listDepartments({ is_active: true }),
+          // The reference lists feed the pickers (and the tab lists),
+          // so they are fetched in full, not just page 1 (M4-T05): a
+          // record past the first 20 could not be picked.
+          listAllServiceCategories(),
+          listAllVisitTypes(),
+          listAllDepartments({ is_active: true }),
         ])
       setServices(servicesPage.results)
-      setCategories(categoriesPage.results)
-      setVisitTypes(visitTypesPage.results)
-      setDepartments(departmentsPage.results)
+      setCategories(categories)
+      setVisitTypes(visitTypes)
+      setDepartments(departments)
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Could not load services.')
     } finally {

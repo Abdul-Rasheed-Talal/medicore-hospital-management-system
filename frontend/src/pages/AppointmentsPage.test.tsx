@@ -18,9 +18,9 @@ import {
 } from '@/lib/appointments'
 import { listPatients } from '@/lib/patients'
 import {
-  listDepartments,
-  listStaff,
-  listVisitTypes,
+  listAllDepartments,
+  listAllStaff,
+  listAllVisitTypes,
 } from '@/lib/organization'
 import type { SessionUser } from '@/context/AuthContext'
 
@@ -49,9 +49,9 @@ vi.mock('@/lib/organization', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/organization')>()
   return {
     ...original,
-    listDepartments: vi.fn(),
-    listStaff: vi.fn(),
-    listVisitTypes: vi.fn(),
+    listAllDepartments: vi.fn(),
+    listAllStaff: vi.fn(),
+    listAllVisitTypes: vi.fn(),
   }
 })
 
@@ -154,19 +154,19 @@ beforeEach(() => {
   vi.mocked(listAppointments).mockReset()
   vi.mocked(createAppointment).mockReset()
   vi.mocked(listPatients).mockReset()
-  vi.mocked(listDepartments).mockReset()
-  vi.mocked(listStaff).mockReset()
-  vi.mocked(listVisitTypes).mockReset()
+  vi.mocked(listAllDepartments).mockReset()
+  vi.mocked(listAllStaff).mockReset()
+  vi.mocked(listAllVisitTypes).mockReset()
   navigateMock.mockReset()
   currentUser = receptionistUser
   vi.mocked(listAppointments).mockResolvedValue(
     pageOf([appointmentA, appointmentB]) as never,
   )
-  vi.mocked(listDepartments).mockResolvedValue(
-    pageOf([appointmentA.department]) as never,
-  )
-  vi.mocked(listStaff).mockResolvedValue(
-    pageOf([
+  vi.mocked(listAllDepartments).mockResolvedValue([
+    appointmentA.department,
+  ] as never)
+  vi.mocked(listAllStaff).mockResolvedValue(
+    [
       {
         ...appointmentA.provider,
         job_title: 'Doctor',
@@ -191,11 +191,11 @@ beforeEach(() => {
         created_at: '2026-11-26T00:00:00Z',
         updated_at: '2026-11-26T00:00:00Z',
       },
-    ]) as never,
+    ] as never,
   )
-  vi.mocked(listVisitTypes).mockResolvedValue(
-    pageOf([appointmentA.visit_type]) as never,
-  )
+  vi.mocked(listAllVisitTypes).mockResolvedValue([
+    appointmentA.visit_type,
+  ] as never)
 })
 
 describe('AppointmentsPage — schedule list (US5, FR-010)', () => {
@@ -243,6 +243,37 @@ describe('AppointmentsPage — schedule list (US5, FR-010)', () => {
     )
   })
 
+  it('ignores a stale schedule response that resolves after a newer one (M4-T05)', async () => {
+    // The initial load (today) and the date-change load (tomorrow) can
+    // be in flight at once; if the older one resolves last it must not
+    // overwrite the newer day's schedule. The E2E journey caught this:
+    // changing the date right after page load showed the wrong day.
+    let resolveToday!: (value: unknown) => void
+    const todayPromise = new Promise((resolve) => {
+      resolveToday = resolve
+    })
+    vi.mocked(listAppointments)
+      .mockReturnValueOnce(todayPromise as never)
+      .mockResolvedValueOnce(pageOf([appointmentB]) as never)
+    renderPage()
+    // Change the date while the initial load is still pending.
+    fireEvent.change(screen.getByLabelText('Date'), {
+      target: { value: '2026-12-03' },
+    })
+    await waitFor(() =>
+      expect(screen.getByText('Bilal Ahmed')).toBeInTheDocument(),
+    )
+    // Now let the stale initial load resolve — it must be ignored.
+    resolveToday(pageOf([appointmentA]))
+    await waitFor(() =>
+      expect(
+        vi.mocked(listAppointments),
+      ).toHaveBeenCalledTimes(2),
+    )
+    expect(screen.getByText('Bilal Ahmed')).toBeInTheDocument()
+    expect(screen.queryByText('Ahmed Raza')).not.toBeInTheDocument()
+  })
+
   it('filters by provider, status and patient search', async () => {
     const user = userEvent.setup()
     renderPage()
@@ -271,6 +302,47 @@ describe('AppointmentsPage — schedule list (US5, FR-010)', () => {
         expect.objectContaining({ search: 'Bilal' }),
       ),
     )
+  })
+
+  it('filters by department', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument(),
+    )
+    await user.selectOptions(
+      screen.getByLabelText('Department'),
+      String(appointmentA.department.id),
+    )
+    await waitFor(() =>
+      expect(vi.mocked(listAppointments)).toHaveBeenCalledWith(
+        expect.objectContaining({ department: 2 }),
+      ),
+    )
+  })
+
+  it('Clear resets the search term and reloads without it', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await waitFor(() =>
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument(),
+    )
+    await user.type(screen.getByLabelText('Search by MRN or name'), 'Bilal')
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() =>
+      expect(vi.mocked(listAppointments)).toHaveBeenCalledWith(
+        expect.objectContaining({ search: 'Bilal' }),
+      ),
+    )
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    await waitFor(() => {
+      const lastCall = vi.mocked(listAppointments).mock.calls.at(-1)?.[0]
+      expect(lastCall?.search).toBeUndefined()
+    })
+    expect(
+      (screen.getByLabelText('Search by MRN or name') as HTMLInputElement)
+        .value,
+    ).toBe('')
   })
 
   it('pages through the schedule', async () => {
@@ -423,6 +495,30 @@ describe('AppointmentsPage — booking form (US1, FR-001–FR-004)', () => {
     )
   })
 
+  it('books a 60-minute appointment when the duration is changed', async () => {
+    const { user, form } = await openForm()
+    vi.mocked(createAppointment).mockResolvedValue({
+      ...appointmentA,
+      duration_minutes: 60,
+    })
+
+    await pickPatient(user, form)
+    await fillBooking(user, form)
+    await user.selectOptions(within(form).getByLabelText('Duration'), '60')
+    await user.click(within(form).getByRole('button', { name: 'Book appointment' }))
+
+    await waitFor(() =>
+      expect(vi.mocked(createAppointment)).toHaveBeenCalledWith(
+        expect.objectContaining({ duration_minutes: 60 }),
+      ),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByText('Appointment booked.'),
+      ).toBeInTheDocument(),
+    )
+  })
+
   it('shows the backend conflict error inline (US1-4/US1-5)', async () => {
     const { user, form } = await openForm()
     vi.mocked(createAppointment).mockRejectedValue(
@@ -470,5 +566,48 @@ describe('AppointmentsPage — booking form (US1, FR-001–FR-004)', () => {
     const options = Array.from(providerSelect.options).map((o) => o.textContent)
     expect(options).toContain('Dr Sara Khan (STF-2026-0001)')
     expect(options).not.toContain(expect.stringContaining('Nadia Nurse'))
+  })
+
+  it('offers doctors from the full staff list, not just page 1 (M4-T05)', async () => {
+    // The reference lists are paginated at 20: with more than 20 active
+    // staff, page 1 alone hides doctors from the picker. The page must
+    // use the full list (listAllStaff) so every Active doctor is
+    // bookable; the page-following itself is covered in the lib tests.
+    const doctorPage2 = {
+      id: 7,
+      staff_id: 'STF-2026-0002',
+      full_name: 'Dr Second Page',
+      job_title: 'Doctor',
+      department: 2,
+      role: 'doctor',
+      user: 5,
+      status: 'active',
+      created_by: null,
+      created_at: '2026-11-26T00:00:00Z',
+      updated_at: '2026-11-26T00:00:00Z',
+    }
+    vi.mocked(listAllStaff).mockResolvedValue([
+      {
+        id: 5,
+        staff_id: 'STF-2026-0001',
+        full_name: 'Dr Sara Khan',
+        job_title: 'Doctor',
+        department: 2,
+        role: 'doctor',
+        user: 2,
+        status: 'active',
+        created_by: null,
+        created_at: '2026-11-26T00:00:00Z',
+        updated_at: '2026-11-26T00:00:00Z',
+      },
+      doctorPage2,
+    ] as never)
+    const { form } = await openForm()
+    const providerSelect = within(form).getByLabelText(
+      'Provider',
+    ) as HTMLSelectElement
+    const options = Array.from(providerSelect.options).map((o) => o.textContent)
+    expect(options).toContain('Dr Sara Khan (STF-2026-0001)')
+    expect(options).toContain('Dr Second Page (STF-2026-0002)')
   })
 })
