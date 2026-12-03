@@ -4,10 +4,8 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft — not yet approved by the owner. This is a P0 Core feature
-(Master Plan §4.2), but it is still a draft: the exact clinical content
-requires review (Master Plan §4.2, M05), and the Open Questions below must be
-resolved before implementation.
+**Status**: APPROVED 2026-12-03 (owner approved Q-001–Q-007 as proposed, recorded as E-09–E-15 below). This is a P0 Core feature
+(Master Plan §4.2), and the Open Questions below are resolved.
 
 **Input**: Master Plan v1.0 (22 November 2026, draft planning baseline), §4 P0
 encounter/visit record, §5 Doctor / Clinician and Reception actors, §6 M05,
@@ -181,8 +179,8 @@ and reason, and the current view shows the corrected value.
    the encounter, **Then** the full correction history is visible in
    chronological order.
 3. **Given** a finalised encounter, **When** a Doctor other than the author
-   tries to correct it, **Then** the action is denied (see Open Questions,
-   Q-005 — whether a second clinician may ever correct).
+   tries to correct it, **Then** the action is denied (see E-13 — only the
+   author may correct a finalised encounter).
 4. **Given** a draft encounter, **When** the author edits notes or diagnosis,
    **Then** the edit is stored directly — no correction record is needed,
    because a draft is not yet the visit record.
@@ -207,7 +205,8 @@ and reason, and the current view shows the corrected value.
 - What happens when a Doctor tries to view an encounter for a patient they
   are not responsible for? Access is denied by the backend (object-level
   check) unless the Doctor is the responsible clinician or an explicitly
-  authorised care relationship exists — see Open Questions, Q-004.
+  authorised care relationship exists — see E-12 (own encounters only in
+  v1; Admin has no clinical access).
 - What happens when a diagnosis entry is added to a draft after another
   diagnosis was already added? Each entry is a separate row with its own
   author and timestamp; entries are never merged into one text block.
@@ -277,8 +276,8 @@ and reason, and the current view shows the corrected value.
   finalised-by, finalised-at. Distinct from an Appointment, which only
   reserves a visit (Master Plan §7.1).
 - **EncounterNote**: Structured notes belonging to one encounter. Key
-  attributes: encounter (FK), note content (structured fields — exact
-  fields are an Open Question, Q-002), author, created-at, updated-at.
+  attributes: encounter (FK), note content (a single "Clinical notes" text
+  area in v1, E-10), author, created-at, updated-at.
   Notes live on the encounter; a draft's notes are editable by the author,
   a finalised encounter's notes change only via EncounterCorrection.
 - **DiagnosisEntry**: One clinical assessment attached to an encounter. Key
@@ -343,8 +342,8 @@ Encounter: patient (required, FK by MRN), appointment (optional, FK),
 responsible clinician (required, the authoring Doctor), encounter
 date/time (required, not in the future), reason for visit (required text),
 status (Draft / Finalized), created-by, created-at, finalised-by,
-finalised-at. Notes: structured note content (exact fields — Open Question
-Q-002), author, timestamps. Diagnosis entry: free-text diagnosis (required
+finalised-at. Notes: structured note content (a single "Clinical notes"
+text area in v1, E-10), author, timestamps. Diagnosis entry: free-text diagnosis (required
 at finalisation), author, created-at. Correction: field/entry, old value,
 new value, author, timestamp, reason (required).
 
@@ -362,10 +361,10 @@ Active / Inactive / Merged / Archived.
 - Authentication and RBAC (Master Plan M01) and patient registration
   (Spec 001, M03) exist before or alongside this feature; encounter
   endpoints assume a signed-in user with a role.
-- The appointment feature (M04, not yet specified) exists before or
-  alongside the appointment-linked path: it owns appointment statuses
-  (including Arrived) and the walk-in approval step. The walk-in path of
-  this spec depends on that definition (see Open Questions, Q-001).
+- The appointment feature (M04, approved 2026-11-29, implemented in M4)
+  exists before or alongside the appointment-linked path: it owns
+  appointment statuses (including Arrived) and the walk-in approval step.
+  The walk-in path of this spec depends on that definition (see E-09).
 - All demo/test data is synthetic; no real patient records are used.
 - Display timezone for dates/times is Asia/Karachi; timestamps are stored in
   UTC and displayed in Asia/Karachi (ADR-001).
@@ -415,16 +414,57 @@ local to this spec (E-01…) and do not collide with Spec 001's D-01…D-13.
    corrects their own encounter.** Rationale: authorship is the
    accountability mechanism for clinical content (FR-012); letting another
    clinician silently alter a colleague's record would break it. Whether a
-   second clinician may ever correct is left open (Q-005).
+   second clinician may ever correct is decided in E-13: no, only the
+   author corrects.
 8. **E-08 — No encounter delete in v1; no encounter status beyond Draft /
    Finalized in v1.** Rationale: deletion would destroy the visit record
    (FR-022); a Cancelled/Voided status has no defined workflow behind it
    and is not added speculatively. If a void workflow is ever needed, it
    requires its own spec decision.
+9. **E-09 (Q-001) — Walk-in recording by the Receptionist IS the approval
+   in v1; the Doctor accepts by starting the encounter.** Rationale: the
+   walk-in path needs an approval step that exists in the front-desk
+   workflow, not a new approval queue; the Receptionist recording the
+   walk-in arrival is that step, and the Doctor's acceptance is shown by
+   starting the encounter. No separate Admin approval in v1.
+10. **E-10 (Q-002) — The structured note is a single "Clinical notes" text
+    area in v1; no History / Examination / Assessment / Plan sections are
+    invented.** Rationale: the Master Plan requires "structured notes"
+    without listing fields, and §4.2 says exact clinical content requires
+    review; inventing clinical sections without that review would be a
+    guess. Sections are added by a later spec amendment once agreed with
+    clinical review.
+11. **E-11 (Q-003) — Finalized is terminal; there is no Closed state and no
+    reopen rule in v1. Changes to a finalised encounter happen only via a
+    traceable correction.** Rationale: a finalised record is the visit
+    record of account; reopening it would let the record change without a
+    trail. Corrections stay visible as corrections (see E-07/E-13).
+12. **E-12 (Q-004) — A Doctor sees only their own encounters in v1; Admin
+    has no clinical access.** Rationale: the Master Plan allows clinical
+    records "for assigned/authorized care relationships" without defining
+    the relationship, and no such rule exists yet. Cross-clinician viewing
+    (referral, cover, department) needs a defined rule before it is
+    granted.
+13. **E-13 (Q-005) — Only the author corrects their own finalised
+    encounter.** Rationale: confirms E-07 — authorship is the
+    accountability mechanism for clinical content. A supervised-correction
+    or countersign workflow would need an owner decision.
+14. **E-14 (Q-006) — No auto-close, reminder, or escalation for stale
+    drafts in v1; the author sees their open drafts in their work
+    queue.** Rationale: no Master Plan rule exists, and inventing an
+    escalation workflow would be speculative. The work queue makes stale
+    drafts visible to their author without chasing anyone.
+15. **E-15 (Q-007) — Finalising an encounter does NOT change the linked
+    appointment's status.** Rationale: confirms E-02 — the schedule and
+    the care record answer different questions. The appointment is
+    completed through the appointment workflow (check-in → complete), not
+    by finalisation.
 
 ## Open Questions
 
-1. **Q-001 — Who approves a walk-in, and what does "approved" mean?**
+All open questions Q-001–Q-007 are RESOLVED as E-09–E-15 above (approved 2026-12-03). No open questions remain in this spec.
+
+~~1. **Q-001 — Who approves a walk-in, and what does "approved" mean?**
    WF-02 and M05 both say "approved walk-in" but no step defines the
    approval. Is it a Receptionist recording arrival for a patient with no
    appointment, an Admin decision, or a Doctor accepting the patient? The
@@ -459,7 +499,7 @@ local to this spec (E-01…) and do not collide with Spec 001's D-01…D-13.
    appointment does not itself mean documentation is complete, but the
    reverse direction — whether finalisation completes the appointment — is
    not stated. Owned by the appointment feature (M04); this spec does not
-   change appointment status.
+   change appointment status.~~
 
 ## Deferred (not decided here)
 
