@@ -244,6 +244,45 @@ describe('PatientsPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('ignores a stale patient list response that resolves after a newer one (M4-T06)', async () => {
+    // The same race M4-T05 fixed on the schedule page: the mount load
+    // and a search can be in flight at once, and if the older one
+    // resolves last it must not overwrite the newer results.
+    const user = userEvent.setup()
+    let resolveInitial!: (value: unknown) => void
+    const initialPromise = new Promise((resolve) => {
+      resolveInitial = resolve
+    })
+    vi.mocked(listPatients)
+      .mockReturnValueOnce(initialPromise as never)
+      .mockResolvedValueOnce(patientsPage([patientB]) as never)
+    renderPage()
+    // Search while the initial load is still pending.
+    await user.type(
+      screen.getByLabelText('Search by MRN, name or phone'),
+      'Bilal',
+    )
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await waitFor(() =>
+      expect(listPatients).toHaveBeenCalledWith({
+        search: 'Bilal',
+        page: 1,
+      }),
+    )
+    // The search results (Bilal only) are shown; Ahmed Raza is not in them.
+    await waitFor(() =>
+      expect(screen.getByText('Bilal Ahmed')).toBeInTheDocument(),
+    )
+    expect(screen.queryByText('Ahmed Raza')).not.toBeInTheDocument()
+    // Now let the stale initial load resolve — it must be ignored.
+    resolveInitial(patientsPage([patientA, patientB]))
+    await waitFor(() =>
+      expect(vi.mocked(listPatients)).toHaveBeenCalledTimes(2),
+    )
+    expect(screen.getByText('Bilal Ahmed')).toBeInTheDocument()
+    expect(screen.queryByText('Ahmed Raza')).not.toBeInTheDocument()
+  })
+
   it('registers a patient and shows the issued MRN (US1-1)', async () => {
     const user = userEvent.setup()
     vi.mocked(registerPatient).mockResolvedValueOnce(createdPatient as never)

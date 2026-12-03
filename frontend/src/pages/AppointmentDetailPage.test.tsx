@@ -173,6 +173,21 @@ describe('AppointmentDetailPage — detail (FR-016)', () => {
     expect(screen.queryByText(/35202/)).not.toBeInTheDocument()
   })
 
+  it('shows the arrived-at time on an Arrived appointment (US2-1)', async () => {
+    // The check-in timestamp is part of the detail (FR-008); no test
+    // asserted the row renders until this review probe.
+    const appt = {
+      ...appointmentSoon(),
+      status: 'Arrived' as const,
+      arrived_at: '2026-12-02T05:30:00Z',
+    }
+    vi.mocked(getAppointment).mockResolvedValue(appt)
+    renderDetail()
+    await waitFor(() =>
+      expect(screen.getByText('Arrived at')).toBeInTheDocument(),
+    )
+  })
+
   it('shows a load failure', async () => {
     vi.mocked(getAppointment).mockRejectedValue(
       new ApiError(404, 'Appointment not found.'),
