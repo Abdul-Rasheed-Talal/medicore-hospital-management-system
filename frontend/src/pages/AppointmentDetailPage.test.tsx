@@ -14,6 +14,8 @@ import {
   checkInAppointment,
   completeAppointment,
   getAppointment,
+  karachiDateString,
+  karachiTimeString,
   noShowAppointment,
   rescheduleAppointment,
   type Appointment,
@@ -171,6 +173,21 @@ describe('AppointmentDetailPage — detail (FR-016)', () => {
     expect(screen.getByText('Scheduled')).toBeInTheDocument()
     expect(screen.getByText('First visit')).toBeInTheDocument()
     expect(screen.queryByText(/35202/)).not.toBeInTheDocument()
+  })
+
+  it('shows the arrived-at time on an Arrived appointment (US2-1)', async () => {
+    // The check-in timestamp is part of the detail (FR-008); no test
+    // asserted the row renders until this review probe.
+    const appt = {
+      ...appointmentSoon(),
+      status: 'Arrived' as const,
+      arrived_at: '2026-12-02T05:30:00Z',
+    }
+    vi.mocked(getAppointment).mockResolvedValue(appt)
+    renderDetail()
+    await waitFor(() =>
+      expect(screen.getByText('Arrived at')).toBeInTheDocument(),
+    )
   })
 
   it('shows a load failure', async () => {
@@ -357,9 +374,22 @@ describe('AppointmentDetailPage — status actions (US2, US4, US6)', () => {
 })
 
 describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
+  /** The reschedule target: one hour after the fixture appointment's
+   * start. The fixture starts at the next :00/:30 slot after now, so a
+   * hard-coded target (e.g. 10:00 on 2026-12-03) silently equals the
+   * fixture's own start whenever the next slot IS 10:00 — the diff is
+   * then empty and the component never calls the API. Deriving the
+   * target from the fixture keeps these tests time-independent. */
+  function rescheduleTarget(appt: Appointment): Date {
+    return new Date(
+      new Date(appt.scheduled_start).getTime() + 60 * 60 * 1000,
+    )
+  }
+
   it('reschedules a Scheduled appointment and keeps its identity', async () => {
     const user = userEvent.setup()
     const appt = appointmentSoon()
+    const target = rescheduleTarget(appt)
     vi.mocked(getAppointment).mockResolvedValue(appt)
     vi.mocked(rescheduleAppointment).mockResolvedValue({
       ...appt,
@@ -378,9 +408,12 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
       ).toBe('30'),
     )
     fireEvent.change(screen.getByLabelText('New date'), {
-      target: { value: '2026-12-03' },
+      target: { value: karachiDateString(target.toISOString()) },
     })
-    await user.selectOptions(screen.getByLabelText('New time'), '10:00')
+    await user.selectOptions(
+      screen.getByLabelText('New time'),
+      karachiTimeString(target.toISOString()),
+    )
     await user.click(
       screen.getByRole('button', { name: 'Reschedule appointment' }),
     )
@@ -388,7 +421,7 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
       expect(vi.mocked(rescheduleAppointment)).toHaveBeenCalledWith(
         appt.id,
         {
-          scheduled_start: new Date('2026-12-03T10:00:00+05:00').toISOString(),
+          scheduled_start: target.toISOString(),
         },
       ),
     )
@@ -402,6 +435,7 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
   it('reschedules with a changed duration and sends it in the diff', async () => {
     const user = userEvent.setup()
     const appt = appointmentSoon()
+    const target = rescheduleTarget(appt)
     vi.mocked(getAppointment).mockResolvedValue(appt)
     vi.mocked(rescheduleAppointment).mockResolvedValue({
       ...appt,
@@ -419,9 +453,12 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
       ).toBe('30'),
     )
     fireEvent.change(screen.getByLabelText('New date'), {
-      target: { value: '2026-12-03' },
+      target: { value: karachiDateString(target.toISOString()) },
     })
-    await user.selectOptions(screen.getByLabelText('New time'), '10:00')
+    await user.selectOptions(
+      screen.getByLabelText('New time'),
+      karachiTimeString(target.toISOString()),
+    )
     await user.selectOptions(screen.getByLabelText('Duration'), '60')
     await user.click(
       screen.getByRole('button', { name: 'Reschedule appointment' }),
@@ -430,7 +467,7 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
       expect(vi.mocked(rescheduleAppointment)).toHaveBeenCalledWith(
         appt.id,
         {
-          scheduled_start: new Date('2026-12-03T10:00:00+05:00').toISOString(),
+          scheduled_start: target.toISOString(),
           duration_minutes: 60,
         },
       ),
@@ -440,6 +477,7 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
   it('shows the backend conflict error on a failed reschedule (US3-2)', async () => {
     const user = userEvent.setup()
     const appt = appointmentSoon()
+    const target = rescheduleTarget(appt)
     vi.mocked(getAppointment).mockResolvedValue(appt)
     vi.mocked(rescheduleAppointment).mockRejectedValue(
       new ApiError(400, 'scheduled_start: Scheduling conflict: this provider already has an appointment overlapping this time (MC-2026-000002, 10:00–10:30).', {
@@ -458,9 +496,12 @@ describe('AppointmentDetailPage — reschedule (US3, FR-006)', () => {
       ).toBe('30'),
     )
     fireEvent.change(screen.getByLabelText('New date'), {
-      target: { value: '2026-12-03' },
+      target: { value: karachiDateString(target.toISOString()) },
     })
-    await user.selectOptions(screen.getByLabelText('New time'), '10:00')
+    await user.selectOptions(
+      screen.getByLabelText('New time'),
+      karachiTimeString(target.toISOString()),
+    )
     await user.click(
       screen.getByRole('button', { name: 'Reschedule appointment' }),
     )
