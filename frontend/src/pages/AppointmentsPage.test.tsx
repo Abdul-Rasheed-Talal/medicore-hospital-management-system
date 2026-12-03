@@ -248,6 +248,11 @@ describe('AppointmentsPage — schedule list (US5, FR-010)', () => {
     // be in flight at once; if the older one resolves last it must not
     // overwrite the newer day's schedule. The E2E journey caught this:
     // changing the date right after page load showed the wrong day.
+    // The new day is computed from today, not hard-coded — the test
+    // was written on 2026-12-02 with '2026-12-03' as tomorrow, and
+    // broke the next day when that date became today (M4-T06 review).
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
     let resolveToday!: (value: unknown) => void
     const todayPromise = new Promise((resolve) => {
       resolveToday = resolve
@@ -258,7 +263,7 @@ describe('AppointmentsPage — schedule list (US5, FR-010)', () => {
     renderPage()
     // Change the date while the initial load is still pending.
     fireEvent.change(screen.getByLabelText('Date'), {
-      target: { value: '2026-12-03' },
+      target: { value: localDateString(tomorrow) },
     })
     await waitFor(() =>
       expect(screen.getByText('Bilal Ahmed')).toBeInTheDocument(),

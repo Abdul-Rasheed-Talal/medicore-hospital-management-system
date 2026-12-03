@@ -107,6 +107,11 @@ export default function PatientsPage() {
       setError(null)
       try {
         const data = await listPatients(params)
+        // Ignore a stale response: a newer load (e.g. a search fired
+        // while this one was in flight) has superseded this call, and
+        // applying its results would show the wrong list — the same
+        // race M4-T05 fixed on the schedule page (M4-T06 review).
+        if (lastParams.current !== params) return
         setPatients(data.results)
         setTotal(data.count)
         setHasNext(data.next !== null)
