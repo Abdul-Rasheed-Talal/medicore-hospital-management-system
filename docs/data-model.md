@@ -40,7 +40,7 @@ Patient fields match Spec 001 exactly.
 User 1───* StaffProfile *───1 Department
   |                |                    |
   |                |                    *───* Appointment (via provider/department)
-  |                |                    *───* Encounter (via clinician/department)
+  |                |                    *───* Encounter (via clinician)
   |                *─── AuditEvent (actor)
   |
   *───* Patient (created_by)
@@ -58,7 +58,9 @@ Patient 1───* PatientCorrection
 Patient 1───* AuditEvent (as target)
 
 Appointment 1───0..1 Encounter        (an encounter may also be a walk-in: no appointment)
-Encounter 1───* Diagnosis
+Encounter 1───1 EncounterNote
+Encounter 1───* DiagnosisEntry
+Encounter 1───* EncounterCorrection
 Encounter 1───* Prescription  [P1]
 Encounter 1───* LabRequest    [P1]
 Encounter 1───* Invoice       [P1]
@@ -265,41 +267,76 @@ delete; cancellation is the end state (D-04).
 Indexes: `(provider, scheduled_start)`; `(department, scheduled_start)`;
 `(patient, scheduled_start)`; `status`.
 
-### 3.9 Encounter (`encounters`) — P0, spec not yet written
+### 3.9 Encounter (`encounters`) — P0, Spec 005 APPROVED 2026-12-03 (implemented M5-T03)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
 | patient | FK → Patient | Yes | |
-| appointment | FK → Appointment, nullable | — | Null for an approved walk-in encounter |
-| clinician | FK → User (Doctor) | Yes | Responsible clinician |
-| department | FK → Department | Yes | |
-| encounter_date | datetime (UTC) | Yes | When the visit happened; displayed in Asia/Karachi |
-| reason_for_visit | text | Yes | |
-| notes | text, optional | No | Structured clinical notes; never copied into logs or audit metadata |
-| status | enum: Draft / Finalised | — | Default Draft. Finalised encounters are not silently edited — corrections are traceable (see OQ-2). |
-| created_by | FK → User | Yes | |
+| appointment | FK → Appointment, nullable | — | Null for an approved walk-in encounter (E-09). One encounter per appointment. |
+| clinician | FK → User (Doctor) | Yes | Responsible clinician — the authoring Doctor (E-07) |
+| encounter_datetime | datetime (UTC) | Yes | When the visit happened; displayed in Asia/Karachi. Defaults to now; never in the future (FR-021). |
+| reason_for_visit | text | Yes | Required to save a draft (FR-021, E-04) |
+| status | enum: Draft / Finalized | — | Default Draft. Finalized is terminal; changes only via traceable correction (E-11). |
+| created_by | FK → User | Yes | The clinician who started the encounter |
+| created_at / updated_at | datetime (UTC) | — | |
+| finalised_by | FK → User, nullable | — | Doctor who finalised the encounter |
+| finalised_at | datetime (UTC), nullable | — | Finalisation timestamp (FR-012) |
+
+Rules: authorship and timestamps preserved; one open (Draft) encounter per
+patient at a time (E-05, partial unique index + service check); finalising
+does NOT change the linked appointment's status (E-15). Clinical content
+stays out of general-purpose logs and unnecessary reports (Master Plan
+M05) — audit metadata carries ids and status only, never notes, diagnosis,
+or reason-for-visit text (E-06). No encounter delete (E-08).
+
+Indexes: `(patient, encounter_datetime)`; `(clinician, encounter_datetime)`; `status`.
+
+### 3.9a EncounterNote (`encounters`) — P0, Spec 005 APPROVED 2026-12-03
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| id | UUID PK | — | |
+| encounter | OneToOne → Encounter | Yes | One note row per encounter (E-10: a single "Clinical notes" text area) |
+| content | text | Yes | Clinical notes; never copied into logs or audit metadata |
+| author | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
 
-Rules: authorship and timestamps preserved; a finalised encounter's
-corrections must be traceable. Clinical content stays out of general-purpose
-logs and unnecessary reports (Master Plan M05).
+A draft's notes are editable by the author; a finalised encounter's notes
+change only via EncounterCorrection.
 
-Indexes: `(patient, encounter_date)`; `(clinician, encounter_date)`; `status`.
-
-### 3.10 Diagnosis (`encounters`) — P0, spec not yet written
+### 3.10 DiagnosisEntry (`encounters`) — P0, Spec 005 APPROVED 2026-12-03
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
 | encounter | FK → Encounter | Yes | |
-| code | varchar(50), nullable | No | Diagnosis code if a coding scheme is adopted (see OQ-7 in architecture.md); null if free text only |
-| description | text | Yes | Clinician's assessment, free text |
+| diagnosis_text | text | Yes | Clinician's assessment, free text in v1 — no coding system (E-03) |
 | author | FK → User | Yes | |
 | created_at | datetime (UTC) | — | |
 
 One encounter may have many diagnoses. A diagnosis records an assessment;
-it does not imply a prescription (Master Plan §7.1).
+it does not imply a prescription (Master Plan §7.1). At least one entry is
+required at finalisation (E-04). Entries are separate rows with their own
+author and timestamp; they are never merged into one text block.
+
+### 3.10a EncounterCorrection (`encounters`) — P0, Spec 005 APPROVED 2026-12-03
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| id | UUID PK | — | |
+| encounter | FK → Encounter | Yes | |
+| field | enum: reason_for_visit / notes / diagnosis | Yes | Which field was corrected |
+| diagnosis_entry | FK → DiagnosisEntry, nullable | — | The corrected entry, for field=diagnosis |
+| old_value | text | Yes | Preserved — the original stays visible in the history |
+| new_value | text | Yes | The corrected value, also applied to the record |
+| author | FK → User | Yes | Only the authoring Doctor corrects (E-13) |
+| reason | text | Yes | Required |
+| created_at | datetime (UTC) | — | |
+
+Append-only (FR-012d): corrections are never overwritten, and a finalised
+encounter changes only through these rows. History is shown in
+chronological order.
 
 ### 3.11 Prescription (`prescriptions`) — M7
 
@@ -471,7 +508,7 @@ and exact fields are decided by the organization/billing specs.
 |---|---|---|
 | Patient | Active / Inactive / Merged / Archived | Active → Inactive / Archived (reason recorded); any → Merged only by Admin merge; Merged is terminal. No transition deletes the record. |
 | Appointment | Scheduled / Arrived / Completed / Cancelled / No-show | Scheduled → Arrived / Cancelled / No-show; Arrived → Completed / Cancelled. Completed / Cancelled / No-show are terminal (Spec 004 D-01). No "Checked-in" or "In-progress" state in v1 (D-02). |
-| Encounter | Draft / Finalised | Draft → Finalised. Finalised → correction only via a traceable correction path (OQ-2). |
+| Encounter | Draft / Finalized | Draft → Finalized. Finalized is terminal; changes only via EncounterCorrection (Spec 005 E-11). |
 | Prescription [P1] | Draft / Finalised / Cancelled | Draft → Finalised / Cancelled. Finalised → Cancelled (audited). |
 | LabRequest [P1] | Requested / Collected / Received / In-progress / Completed / Cancelled | Forward through the chain; Cancelled from any pre-Completed state. |
 | LabResult [P1] | Draft / Finalised / Approved | Draft → Finalised → Approved (approval step only if the lab spec requires it). |
@@ -486,7 +523,7 @@ and exact fields are decided by the organization/billing specs.
   `national_id`.
 - Appointment: `(provider, scheduled_start)`, `(department,
   scheduled_start)`, `(patient, scheduled_start)`, `status`.
-- Encounter: `(patient, encounter_date)`, `(clinician, encounter_date)`,
+- Encounter: `(patient, encounter_datetime)`, `(clinician, encounter_datetime)`,
   `status`.
 - LabRequest: `(patient, created_at)`, `status`; LabResult:
   `(lab_request, created_at)`.
