@@ -319,20 +319,24 @@ supplied department must match it. `scheduled_end` is returned (start
 
 No delete endpoint; cancellation is the retirement path. Terminal states (Completed / Cancelled / No-show) accept no further change. On patient merge (Admin-only, §7), the losing record's appointments re-point to the surviving record with an `appointment.repointed` audit event per appointment (D-15); the merge is refused if re-pointing would double-book the survivor.
 
-## 9. `/api/encounters/` — Encounters (P0, M05; spec not yet written)
+## 9. `/api/encounters/` — Encounters (P0, M05; Spec 005 APPROVED 2026-12-03, implemented M5-T03)
+
+An encounter is the record of the actual care interaction — distinct from an appointment, which only reserves a visit (E-02). It starts only from an Arrived appointment or an approved walk-in (E-01, E-09). Statuses are Draft / Finalized only; Finalized is terminal and changes only through a traceable correction (E-08, E-11). Diagnosis entries are free text in v1, no coding system (E-03). Notes are a single "Clinical notes" text area (E-10). Finalising does NOT change the linked appointment's status (E-15).
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `GET /api/encounters/` | Doctor (own/authorised), Admin | `?patient=&clinician=&department=&status=&date_from=&date_to=&page=` | Paginated: `{ id, patient, appointment, clinician, department, encounter_date, reason_for_visit, status }`. Notes are **not** in list responses. |
-| `POST /api/encounters/` | Doctor | `{ patient, appointment, department, encounter_date, reason_for_visit, notes, diagnoses: [...] }` | `201` Encounter object (status Draft). |
-| `GET /api/encounters/{id}/` | Doctor (authorised), Admin | — | `200` Encounter object with `notes` and `diagnoses`. |
-| `PATCH /api/encounters/{id}/` | Doctor (author, while Draft) | `{ reason_for_visit, notes, diagnoses }` (partial) | `200` Encounter object. Editing a Finalised encounter is rejected (`400`/`403`) until the encounters spec defines the correction path. |
-| `POST /api/encounters/{id}/finalize/` | Doctor (author) | — | `200` Encounter object (status Finalised). |
-| `GET /api/encounters/{id}/diagnoses/` | Doctor (authorised), Admin | — | `200 [ { id, code, description, author, created_at } ]`. |
+| `GET /api/encounters/` | Doctor (own only); Receptionist (schedule context only, no clinical content) | `?patient=&status=&clinician=&date_from=&date_to=&page=` | Paginated, newest first. Doctor rows: `{ id, patient, appointment, clinician, encounter_datetime, reason_for_visit, status, notes, diagnoses, corrections, finalised_by, finalised_at, created_by, created_at, updated_at }`. Receptionist rows: `{ id, patient, appointment, clinician, encounter_datetime, status, created_at }` only. |
+| `POST /api/encounters/` | Doctor | `{ patient, appointment, encounter_datetime?, reason_for_visit }` — appointment-linked path; or `{ patient, walk_in: true, encounter_datetime?, reason_for_visit }` — approved walk-in path (E-09). `encounter_datetime` defaults to now; it must not be in the future. | `201` Encounter object (status Draft). `400` when the appointment is not Arrived, the appointment is for a different patient, the patient is not Active, a Draft already exists for the patient (the error names the existing draft), an encounter already exists for the appointment, neither appointment nor `walk_in` is given, or both are given. |
+| `GET /api/encounters/{id}/` | Doctor (own only); Receptionist (schedule context only) | — | `200` Encounter object (full for the authoring Doctor, schedule-only for a Receptionist). Another Doctor's encounter is `403`. |
+| `PATCH /api/encounters/{id}/` | Doctor (author, while Draft) | `{ reason_for_visit?, encounter_datetime?, notes?, diagnoses?: ["..."] }` (partial). `diagnoses` appends new entries; it never replaces existing ones. | `200` Encounter object. A Finalised encounter is rejected (`400` — correct it instead). `PUT` is `405`. |
+| `POST /api/encounters/{id}/finalize/` | Doctor (author) | — | `200` Encounter object (status Finalized, `finalised_by`/`finalised_at` set). Refused (`400`) without reason for visit, notes, and at least one diagnosis entry (E-04), or when already Finalized. The linked appointment stays Arrived (E-15). |
+| `GET /api/encounters/{id}/corrections/` | Doctor (author); Receptionist (schedule context — no clinical content in corrections) | — | `200` Paginated correction history in chronological order: `[ { id, field, diagnosis_entry, old_value, new_value, author, reason, created_at } ]`. |
+| `POST /api/encounters/{id}/corrections/` | Doctor (author) | `{ "target": "reason_for_visit" \| "notes" \| "diagnosis", "diagnosis_id"?, "new_value": "...", "reason": "..." }` | `201` Correction object. Refused (`400`) on a Draft encounter, without a reason, or with a blank new value. The current value is updated; the old value stays visible in the history. |
+| `DELETE /api/encounters/{id}/diagnoses/{entry_id}/` | Doctor (author, while Draft) | — | `204` (empty). Refused (`400`) on a Finalized encounter — correct it instead. |
 
-Receptionist has no encounter access in v1 (no workflow reason — least
-privilege). Billing/Lab access to encounters is granted only as their specs
-require.
+No delete endpoint for encounters; a finalised encounter is never hard-deleted (E-08, FR-022). Admin has NO encounter access in v1 — no list, no detail, no create (E-12, Master Plan §5). Nurse / Lab Technician / Pharmacist / Billing have no encounter access in this spec. Every mutation is audited (`encounter.create`, `encounter.update`, `encounter.finalize`, `encounter.correct`); audit metadata carries ids and status only — never notes, diagnosis, or reason-for-visit text (E-06). No national_id appears in any encounter representation.
+
+OQ-7 (walk-in encounters) RESOLVED 2026-12-03 (M5-T01): walk-in recording by the Receptionist IS the approval in v1; the Doctor accepts by starting the encounter (`walk_in: true`, no appointment). There is no separate walk-in approval record in v1.
 
 ## 10. `/api/prescriptions/` — Prescriptions **[M7]** (Spec 006, draft)
 
@@ -452,10 +456,10 @@ list in §14.2).
 - **OQ-6 — Report exports.** Whether reports are exportable (CSV/PDF),
   and who may export them, is not decided; the reporting spec must define
   it, including protection of downloaded reports (Master Plan §12.3).
-- **OQ-7 — Walk-in encounters without an appointment.** The contract
-  allows `appointment: null` on encounter creation, following Master Plan
-  §7.1 ("a walk-in may create an encounter without a prior appointment if
-  policy allows"). Whether the hospital policy allows it is not decided.
+- **OQ-7 — Walk-in encounters without an appointment. RESOLVED 2026-12-03
+  (M5-T01, Spec 005 E-09):** walk-in recording by the Receptionist IS the
+  approval in v1; the Doctor accepts by starting the encounter
+  (`walk_in: true`, no appointment). See §9 as amended.
 - **OQ-8 — Doctor's patient-search scope.** Spec 001 grants Doctors
   read-only patient search. Whether a Doctor may search *all* patients or
   only patients in their authorised care relationships is not decided;
