@@ -26,6 +26,12 @@ import {
   inputClassName,
   isAdmin,
 } from '@/pages/setup/common'
+import {
+  canViewEncounters,
+  formatEncounterDateTime,
+  listEncounters,
+  type EncounterListItem,
+} from '@/lib/encounters'
 
 /** Patient profile (Spec 001, M3): summary, correction and duplicate
  * history, and — for Receptionist/Admin — the edit, status and (Admin
@@ -63,10 +69,14 @@ export default function PatientProfilePage() {
   const admin = isAdmin(user)
   const canSearch = canSearchPatients(user?.role)
   const canWrite = canWritePatients(user?.role)
+  const canViewEncounters_ = canViewEncounters(user?.role)
+  const isReceptionist = user?.role?.toLowerCase() === 'receptionist'
 
   const [patient, setPatient] = useState<PatientDetail | null>(null)
   const [corrections, setCorrections] = useState<PatientCorrection[]>([])
   const [duplicates, setDuplicates] = useState<DuplicateCandidateRecord[]>([])
+  const [encounters, setEncounters] = useState<EncounterListItem[]>([])
+  const [encountersError, setEncountersError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -104,6 +114,20 @@ export default function PatientProfilePage() {
     setCorrections(page.results)
   }, [id])
 
+  const loadEncounters = useCallback(async () => {
+    if (!id || !canViewEncounters_) return
+    try {
+      const page = await listEncounters({ patient: id })
+      setEncounters(page.results)
+    } catch (err) {
+      setEncountersError(
+        err instanceof ApiError
+          ? err.detail
+          : 'Could not load encounter history.',
+      )
+    }
+  }, [id, canViewEncounters_])
+
   const load = useCallback(async () => {
     if (!id || !canSearch) return
     setLoading(true)
@@ -128,7 +152,8 @@ export default function PatientProfilePage() {
 
   useEffect(() => {
     void load()
-  }, [load])
+    void loadEncounters()
+  }, [load, loadEncounters])
 
   useEffect(() => {
     if (!patient) return
@@ -411,6 +436,46 @@ export default function PatientProfilePage() {
           </p>
         )}
       </section>
+
+      {canViewEncounters_ && (
+        <section aria-label="Encounter history" className="mt-6">
+          <h2 className="text-lg font-semibold">Encounter history</h2>
+          {encountersError ? (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {encountersError}
+            </p>
+          ) : encounters.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              No encounters recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-2 flex flex-col gap-2">
+              {encounters.map((encounter) => (
+                <li
+                  key={encounter.id}
+                  className="rounded-md border p-3 text-sm"
+                >
+                  <Link
+                    to={`/encounters/${encounter.id}`}
+                    className="font-medium text-primary underline underline-offset-4"
+                  >
+                    {formatEncounterDateTime(encounter.encounter_datetime)}
+                  </Link>
+                  {!isReceptionist && encounter.reason_for_visit && (
+                    <p className="mt-1">{encounter.reason_for_visit}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {encounter.clinician.full_name} · {encounter.status}
+                    {encounter.appointment
+                      ? ` · appointment ${encounter.appointment.status}`
+                      : ' · walk-in'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {canWrite && (
         <form
