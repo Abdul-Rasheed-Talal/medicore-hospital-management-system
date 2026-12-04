@@ -20,7 +20,13 @@ import {
   rescheduleAppointment,
   type Appointment,
 } from '@/lib/appointments'
+import { startEncounter } from '@/lib/encounters'
 import type { SessionUser } from '@/context/AuthContext'
+
+vi.mock('@/lib/encounters', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/encounters')>()
+  return { ...original, startEncounter: vi.fn() }
+})
 
 vi.mock('@/lib/appointments', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/appointments')>()
@@ -154,6 +160,7 @@ beforeEach(() => {
   vi.mocked(completeAppointment).mockReset()
   vi.mocked(cancelAppointment).mockReset()
   vi.mocked(noShowAppointment).mockReset()
+  vi.mocked(startEncounter).mockReset()
   currentUser = receptionistUser
 })
 
@@ -611,5 +618,135 @@ describe('AppointmentDetailPage — role gates (Spec 004 permissions table)', ()
       ).toBeInTheDocument(),
     )
     expect(vi.mocked(getAppointment)).not.toHaveBeenCalled()
+  })
+})
+
+describe('AppointmentDetailPage — start encounter (Spec 005 US1-1)', () => {
+  /** An arrived appointment (derived from the clock, like the other
+   * fixtures — never a hard-coded date). */
+  function arrivedAppointment(): Appointment {
+    const appt = appointmentSoon()
+    return {
+      ...appt,
+      status: 'Arrived',
+      arrived_at: new Date().toISOString(),
+    }
+  }
+
+  const createdEncounter = {
+    id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+    patient: {
+      id: '11111111-1111-1111-1111-111111111111',
+      mrn: 'MC-2026-000001',
+      full_name: 'Ahmed Raza',
+    },
+    appointment: {
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      scheduled_start: arrivedAppointment().scheduled_start,
+      status: 'Arrived',
+    },
+    clinician: { id: 2, username: 'doctor1', full_name: 'Dr Sara Khan' },
+    encounter_datetime: new Date().toISOString(),
+    reason_for_visit: 'Fever for three days',
+    status: 'Draft' as const,
+    notes: null,
+    diagnoses: [],
+    corrections: [],
+    finalised_by: null,
+    finalised_at: null,
+    created_by: 'doctor1',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+
+  it('a Doctor starts an encounter from an arrived appointment', async () => {
+    currentUser = doctorUser
+    vi.mocked(getAppointment).mockResolvedValue(arrivedAppointment())
+    vi.mocked(startEncounter).mockResolvedValue(createdEncounter)
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByLabelText('Reason for visit'),
+      'Fever for three days',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Start encounter' }),
+    )
+    await waitFor(() => {
+      expect(vi.mocked(startEncounter)).toHaveBeenCalledWith({
+        patient: '11111111-1111-1111-1111-111111111111',
+        appointment: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        reason_for_visit: 'Fever for three days',
+      })
+    })
+    expect(screen.getByText('Encounter started.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Open encounter' }),
+    ).toHaveAttribute(
+      'href',
+      '/encounters/cccccccc-cccc-cccc-cccc-cccccccccccc',
+    )
+  })
+
+  it('shows the refusal inline when the backend refuses the start (US1-5)', async () => {
+    currentUser = doctorUser
+    vi.mocked(getAppointment).mockResolvedValue(arrivedAppointment())
+    vi.mocked(startEncounter).mockRejectedValue(
+      new ApiError(
+        400,
+        'patient: An open (Draft) encounter already exists for this patient.',
+        {
+          patient: [
+            'An open (Draft) encounter already exists for this patient.',
+          ],
+        },
+      ),
+    )
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByLabelText('Reason for visit'),
+      'Fever for three days',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Start encounter' }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          /An open \(Draft\) encounter already exists for this patient/,
+        ),
+      ).toBeInTheDocument()
+    })
+    expect(screen.queryByText('Encounter started.')).not.toBeInTheDocument()
+  })
+
+  it('shows no start form on a Scheduled appointment or for a Receptionist', async () => {
+    currentUser = doctorUser
+    vi.mocked(getAppointment).mockResolvedValue(appointmentSoon())
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument()
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Start encounter' }),
+    ).not.toBeInTheDocument()
+
+    currentUser = receptionistUser
+    vi.mocked(getAppointment).mockResolvedValue(arrivedAppointment())
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getAllByText('Ahmed Raza').length).toBeGreaterThan(0)
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Start encounter' }),
+    ).not.toBeInTheDocument()
+    expect(vi.mocked(startEncounter)).not.toHaveBeenCalled()
   })
 })

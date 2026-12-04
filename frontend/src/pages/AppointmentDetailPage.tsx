@@ -25,6 +25,11 @@ import {
   type Appointment,
 } from '@/lib/appointments'
 import {
+  canStartEncounters,
+  startEncounter,
+  type Encounter,
+} from '@/lib/encounters'
+import {
   FieldError,
   firstError,
   inputClassName,
@@ -52,6 +57,7 @@ export default function AppointmentDetailPage() {
   const canView = canViewAppointments(user?.role)
   const canWrite = canWriteAppointments(user?.role)
   const canComplete = canCompleteAppointments(user?.role)
+  const canStartEncounter = canStartEncounters(user?.role)
 
   const [appointment, setAppointment] = useState<Appointment | null>(null)
   const [loading, setLoading] = useState(true)
@@ -73,6 +79,13 @@ export default function AppointmentDetailPage() {
     Record<string, string[]> | undefined
   >()
   const [rescheduling, setRescheduling] = useState(false)
+
+  const [encounterReason, setEncounterReason] = useState('')
+  const [encounterError, setEncounterError] = useState<string | null>(null)
+  const [startingEncounter, setStartingEncounter] = useState(false)
+  const [startedEncounter, setStartedEncounter] = useState<Encounter | null>(
+    null,
+  )
 
   const load = useCallback(async () => {
     if (!id || !canView) return
@@ -208,6 +221,46 @@ export default function AppointmentDetailPage() {
     }
   }
 
+  /** Start an encounter from this arrived appointment (Spec 005 US1-1,
+   * E-01). Doctor only; the backend refuses a non-Arrived appointment
+   * or a second open draft for the patient, and the error is shown
+   * inline. */
+  async function handleStartEncounter(event: FormEvent) {
+    event.preventDefault()
+    if (!appointment) return
+    setEncounterError(null)
+    if (encounterReason.trim() === '') {
+      setEncounterError('Enter a reason for visit.')
+      return
+    }
+    setStartingEncounter(true)
+    try {
+      const created = await startEncounter({
+        patient: appointment.patient.id,
+        appointment: appointment.id,
+        reason_for_visit: encounterReason.trim(),
+      })
+      setStartedEncounter(created)
+      setEncounterReason('')
+    } catch (err) {
+      if (err instanceof ApiError && err.fieldErrors) {
+        setEncounterError(
+          Object.entries(err.fieldErrors)
+            .map(([key, messages]) => `${key}: ${messages.join(' ')}`)
+            .join(' '),
+        )
+      } else {
+        setEncounterError(
+          err instanceof ApiError
+            ? err.detail
+            : 'Could not start the encounter.',
+        )
+      }
+    } finally {
+      setStartingEncounter(false)
+    }
+  }
+
   if (!canView) {
     return (
       <div>
@@ -337,6 +390,67 @@ export default function AppointmentDetailPage() {
           </div>
         </dl>
       </section>
+
+      {canStartEncounter && isArrived && (
+        <form
+          aria-label="Start encounter"
+          onSubmit={handleStartEncounter}
+          className="mt-6 flex max-w-md flex-col gap-4 rounded-md border p-4"
+        >
+          <h2 className="text-lg font-semibold">Start encounter</h2>
+          <p className="-mt-2 text-sm text-muted-foreground">
+            Start the visit record for this arrived patient. Finalising
+            the encounter does not complete the appointment.
+          </p>
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Reason for visit
+            <input
+              type="text"
+              value={encounterReason}
+              onChange={(event) => setEncounterReason(event.target.value)}
+              className={inputClassName}
+              placeholder="Why is the patient here?"
+            />
+          </label>
+          {encounterError && (
+            <p role="alert" className="text-sm text-destructive">
+              {encounterError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button type="submit" disabled={startingEncounter}>
+              Start encounter
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {startedEncounter && (
+        <section
+          aria-label="Encounter started"
+          className="mt-4 rounded-md border p-4"
+        >
+          <h2 className="text-lg font-semibold">Encounter started.</h2>
+          <p className="mt-1 text-sm">
+            {startedEncounter.patient.full_name} (
+            {startedEncounter.patient.mrn}) — draft encounter.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Button asChild>
+              <Link to={`/encounters/${startedEncounter.id}`}>
+                Open encounter
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setStartedEncounter(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </section>
+      )}
 
       {canWrite && isScheduled && (
         <form

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 import { canSearchPatients } from '@/lib/patients'
 import { canViewAppointments } from '@/lib/appointments'
+import { canViewEncounters } from '@/lib/encounters'
 
 /** Placeholder home page. Feature pages (patients, appointments, …)
  * land with their own approved specs; this page only proves the shell. */
@@ -45,6 +46,21 @@ export default function DashboardPage() {
                 className="text-primary underline underline-offset-4"
               >
                 Daily schedule &amp; booking
+              </Link>
+            </li>
+          </ul>
+        </nav>
+      )}
+      {user && canViewEncounters(user.role) && (
+        <nav aria-label="Encounters" className="mt-4">
+          <h2 className="text-sm font-semibold">Encounters</h2>
+          <ul className="mt-1 flex flex-col gap-1 text-sm">
+            <li>
+              <Link
+                to="/encounters"
+                className="text-primary underline underline-offset-4"
+              >
+                Work queue &amp; walk-in encounters
               </Link>
             </li>
           </ul>

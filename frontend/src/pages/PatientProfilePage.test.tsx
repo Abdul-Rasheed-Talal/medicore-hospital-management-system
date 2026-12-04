@@ -18,6 +18,7 @@ import {
   listPatients,
   mergePatients,
 } from '@/lib/patients'
+import { listEncounters, formatEncounterDateTime } from '@/lib/encounters'
 import type { SessionUser } from '@/context/AuthContext'
 
 const navigateMock = vi.fn()
@@ -39,6 +40,11 @@ vi.mock('@/lib/patients', async (importOriginal) => {
     mergePatients: vi.fn(),
     listPatients: vi.fn(),
   }
+})
+
+vi.mock('@/lib/encounters', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/encounters')>()
+  return { ...original, listEncounters: vi.fn() }
 })
 
 const receptionistUser: SessionUser = {
@@ -178,6 +184,14 @@ describe('PatientProfilePage', () => {
     vi.mocked(changePatientStatus).mockReset()
     vi.mocked(mergePatients).mockReset()
     vi.mocked(listPatients).mockReset()
+    vi.mocked(listEncounters)
+      .mockReset()
+      .mockResolvedValue({
+        count: 0,
+        next: null,
+        previous: null,
+        results: [],
+      } as never)
   })
 
   it('renders the patient summary with the full CNIC for Receptionist (US2, D-07)', async () => {
@@ -502,5 +516,100 @@ describe('PatientProfilePage', () => {
       await screen.findByText('No patient found with that MRN.'),
     ).toBeInTheDocument()
     expect(mergePatients).not.toHaveBeenCalled()
+  })
+})
+
+describe('PatientProfilePage — encounter history (Spec 005)', () => {
+  beforeEach(() => {
+    vi.mocked(getPatient).mockReset().mockResolvedValue(patientDetail as never)
+    vi.mocked(listCorrections)
+      .mockReset()
+      .mockResolvedValue(correctionsPage as never)
+    vi.mocked(listDuplicates)
+      .mockReset()
+      .mockResolvedValue(duplicatesPage as never)
+    vi.mocked(listEncounters)
+      .mockReset()
+      .mockResolvedValue({
+        count: 0,
+        next: null,
+        previous: null,
+        results: [],
+      } as never)
+  })
+
+  const encounterRow = {
+    id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+    patient: {
+      id: PATIENT_ID,
+      mrn: 'MC-2026-000001',
+      full_name: 'Ahmed Raza',
+    },
+    appointment: {
+      id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      scheduled_start: new Date(Date.now() - 2 * 3600_000).toISOString(),
+      status: 'Arrived',
+    },
+    clinician: { id: 2, username: 'doctor1', full_name: 'Dr Sara Khan' },
+    encounter_datetime: new Date(Date.now() - 3600_000).toISOString(),
+    reason_for_visit: 'Fever for three days',
+    status: 'Finalized',
+    created_at: new Date(Date.now() - 3600_000).toISOString(),
+  }
+
+  it('shows a Doctor their own encounters with the reason for visit', async () => {
+    currentUser = doctorUser
+    vi.mocked(listEncounters).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [encounterRow],
+    } as never)
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(screen.getByText('Encounter history')).toBeInTheDocument()
+    expect(screen.getByText('Fever for three days')).toBeInTheDocument()
+    expect(screen.getByText(/Dr Sara Khan · Finalized/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: formatEncounterDateTime(encounterRow.encounter_datetime),
+      }),
+    ).toHaveAttribute(
+      'href',
+      '/encounters/cccccccc-cccc-cccc-cccc-cccccccccccc',
+    )
+    expect(vi.mocked(listEncounters)).toHaveBeenCalledWith({
+      patient: PATIENT_ID,
+    })
+  })
+
+  it('shows a Receptionist schedule context only — no reason for visit', async () => {
+    currentUser = receptionistUser
+    vi.mocked(listEncounters).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [encounterRow],
+    } as never)
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(screen.getByText('Encounter history')).toBeInTheDocument()
+    expect(screen.queryByText('Fever for three days')).not.toBeInTheDocument()
+    expect(screen.getByText(/Dr Sara Khan · Finalized/)).toBeInTheDocument()
+  })
+
+  it('shows Admin no encounter history at all and makes no API call (E-12)', async () => {
+    currentUser = adminUser
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(screen.queryByText('Encounter history')).not.toBeInTheDocument()
+    expect(vi.mocked(listEncounters)).not.toHaveBeenCalled()
+  })
+
+  it('shows an empty state when the patient has no encounters', async () => {
+    currentUser = doctorUser
+    renderPage()
+    expect(await screen.findByText('Ahmed Raza')).toBeInTheDocument()
+    expect(screen.getByText('No encounters recorded yet.')).toBeInTheDocument()
   })
 })
