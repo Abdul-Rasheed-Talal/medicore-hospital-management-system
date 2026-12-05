@@ -58,8 +58,10 @@ Judgement calls (for the M5-T06 review):
    with the latest visit on top; appointments order by start
    ascending because a schedule is read forward.
 10. Only Active patients can start a new encounter (appointments
-    precedent, US1-7). Existing encounters stay linked when a patient
-    is Merged or Archived (spec edge case) — they are history.
+    precedent, US1-7). On merge, existing encounters re-point to the
+    surviving record (spec edge case; see repoint_encounters_for_merge)
+    — they are the person's history, not the duplicate record's. On
+    archive they stay readable as history.
 11. The clinician is the signed-in user with the Doctor role group;
     no linked StaffProfile is required — the spec ties the clinician
     to User, not to StaffProfile, and role groups are the permission
@@ -70,6 +72,13 @@ Judgement calls (for the M5-T06 review):
 13. The encounter clinician need not be the appointment's provider —
     a covering Doctor may accept the visit. The spec never requires
     them to match.
+14. Merge re-pointing refuses the whole merge when the losing
+    record's open Draft would collide with the survivor's own open
+    Draft (M5-T05): the one-open-draft rule (E-05) outranks the
+    merge, and the Admin must finalise one draft first — the
+    appointments double-booking precedent (M4-T03 judgement #7).
+    A loser's Draft re-points freely when the survivor has no open
+    draft; Finalized encounters always re-point.
 """
 
 from django.db import IntegrityError, transaction
@@ -400,4 +409,44 @@ def remove_diagnosis(*, user, encounter, entry):
             action="encounter.update",
             target=encounter,
             metadata={"changed": ["diagnoses_removed"]},
+        )
+
+
+def repoint_encounters_for_merge(*, user, kept, losing):
+    """Spec 005 edge case: when two patient records merge, the losing
+    record's encounters re-point to the surviving record, with an
+    audit event per encounter. Called from patients.services inside
+    the merge transaction, so a refusal rolls the whole merge back.
+
+    Refuses (judgement call #14) when re-pointing would put two open
+    drafts on one patient: the one-open-draft rule (E-05) outranks
+    the merge, and the Admin must finalise one draft first — the
+    appointments double-booking precedent (M4-T03 judgement #7).
+    """
+    encounters = list(Encounter.objects.filter(patient=losing))
+    loser_draft = next(
+        (e for e in encounters if e.status == Encounter.Status.DRAFT), None
+    )
+    if loser_draft is not None and Encounter.objects.filter(
+        patient=kept, status=Encounter.Status.DRAFT
+    ).exists():
+        raise DRFValidationError(
+            {
+                "losing_patient_id": "This merge cannot proceed: the "
+                "losing record has an open (Draft) encounter and the "
+                "surviving record already has one. Finalise one of "
+                "them first."
+            }
+        )
+    for encounter in encounters:
+        encounter.patient = kept
+        encounter.save(update_fields=["patient", "updated_at"])
+        record_event(
+            actor=user,
+            action="encounter.repointed",
+            target=encounter,
+            metadata={
+                "kept_mrn": kept.mrn,
+                "archived_mrn": losing.mrn,
+            },
         )

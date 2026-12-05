@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -102,8 +102,19 @@ export default function EncounterDetailPage() {
     void load()
   }, [load])
 
+  // Sync the edit form from the loaded encounter — but only when a
+  // DIFFERENT encounter loads (M5-T05). The encounter object changes
+  // identity on every reload (StrictMode double-mount in dev, or the
+  // refetch after removing a diagnosis), and re-syncing then would
+  // silently wipe typed-but-unsaved edits back to the stored values.
+  // After a save the response already carries the saved values, and
+  // on a finalised encounter the form is read-only, so skipping the
+  // re-sync loses nothing.
+  const syncedEncounterId = useRef<string | null>(null)
   useEffect(() => {
     if (!encounter) return
+    if (syncedEncounterId.current === encounter.id) return
+    syncedEncounterId.current = encounter.id
     setReason(encounter.reason_for_visit ?? '')
     setNotes(encounter.notes ?? '')
     // A Receptionist sees the schedule representation, which carries

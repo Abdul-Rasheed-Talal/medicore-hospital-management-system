@@ -90,6 +90,21 @@ describe('encounters API client', () => {
     expect(url).toContain('page=2')
   })
 
+  it('lists encounters filtered by clinician', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, {
+        count: 1,
+        next: null,
+        previous: null,
+        results: [encounter],
+      }),
+    )
+    await listEncounters({ clinician: 2 })
+    const url = String(fetchMock.mock.calls[0][0])
+    expect(url).toContain('/api/encounters/?')
+    expect(url).toContain('clinician=2')
+  })
+
   it('gets one encounter by id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, encounter))
     const got = await getEncounter('cccccccc-cccc-cccc-cccc-cccccccccccc')

@@ -389,4 +389,216 @@ describe('EncountersPage (work queue)', () => {
     })
     expect(vi.mocked(listEncounters)).not.toHaveBeenCalled()
   })
+
+  // --- M5-T05 gap tests -------------------------------------------------
+
+  it('pages through the queue with Next and Previous', async () => {
+    const page1 = draftEncounter()
+    const page2 = draftEncounter({
+      id: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+      patient: {
+        id: '22222222-2222-2222-2222-222222222222',
+        mrn: 'MC-2026-000002',
+        full_name: 'Bilal Ahmed',
+      },
+      reason_for_visit: 'Sore throat',
+    })
+    vi.mocked(listEncounters)
+      .mockResolvedValueOnce({
+        count: 21,
+        next: 'http://x/api/encounters/?page=2',
+        previous: null,
+        results: [page1],
+      })
+      .mockResolvedValueOnce({
+        count: 21,
+        next: null,
+        previous: 'http://x/api/encounters/?page=1',
+        results: [page2],
+      })
+      .mockResolvedValueOnce({
+        count: 21,
+        next: 'http://x/api/encounters/?page=2',
+        previous: null,
+        results: [page1],
+      })
+    renderPage()
+    await waitFor(() => {
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() => {
+      expect(vi.mocked(listEncounters)).toHaveBeenCalledWith({
+        status: 'Draft',
+        page: 2,
+      })
+    })
+    expect(screen.getByText('Bilal Ahmed')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    await waitFor(() => {
+      expect(vi.mocked(listEncounters)).toHaveBeenCalledWith({
+        status: 'Draft',
+        page: 1,
+      })
+    })
+    expect(screen.getByText('Ahmed Raza')).toBeInTheDocument()
+  })
+
+  it('shows a load failure instead of the queue', async () => {
+    vi.mocked(listEncounters).mockRejectedValue(
+      new ApiError(500, 'Could not load encounters.'),
+    )
+    renderPage()
+    await waitFor(() => {
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('Could not load encounters.')
+    })
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('shows no-match feedback when the patient search finds nobody', async () => {
+    vi.mocked(listEncounters).mockResolvedValue(emptyPage)
+    vi.mocked(listPatients).mockResolvedValue(emptyPage)
+    renderPage()
+    await waitFor(() => {
+      expect(screen.getByText('No open encounters.')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByLabelText('Search patient by MRN or name'),
+      'Nobody',
+    )
+    await user.click(screen.getByRole('button', { name: 'Find patient' }))
+    await waitFor(() => {
+      expect(
+        screen.getByText('No patient matches that search.'),
+      ).toBeInTheDocument()
+    })
+    expect(vi.mocked(startEncounter)).not.toHaveBeenCalled()
+  })
+
+  it('shows a generic backend error when the walk-in start fails', async () => {
+    vi.mocked(listEncounters).mockResolvedValue(emptyPage)
+    vi.mocked(listPatients).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          mrn: 'MC-2026-000001',
+          full_name: 'Ahmed Raza',
+          date_of_birth: '1990-05-14',
+          sex: 'Male',
+          phone: '+923001234567',
+          blood_group: 'O+',
+          status: 'Active',
+          created_at: anHourAgo(),
+        },
+      ],
+    })
+    // A plain ApiError with no fieldErrors — the form shows the
+    // detail, it does not crash (the one-open-draft test covers the
+    // field-error path).
+    vi.mocked(startEncounter).mockRejectedValue(
+      new ApiError(400, 'Only Active patients can start an encounter.'),
+    )
+    renderPage()
+    await waitFor(() => {
+      expect(screen.getByText('No open encounters.')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByLabelText('Search patient by MRN or name'),
+      'Ahmed',
+    )
+    await user.click(screen.getByRole('button', { name: 'Find patient' }))
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Ahmed Raza (MC-2026-000001)' }),
+      ).toBeInTheDocument()
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Ahmed Raza (MC-2026-000001)' }),
+    )
+    await user.type(
+      screen.getByLabelText('Reason for visit'),
+      'Fever for three days',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Start walk-in encounter' }),
+    )
+    await waitFor(() => {
+      expect(
+        screen.getByText('Only Active patients can start an encounter.'),
+      ).toBeInTheDocument()
+    })
+    expect(screen.queryByText('Encounter started.')).not.toBeInTheDocument()
+  })
+
+  it('dismisses the walk-in success panel', async () => {
+    vi.mocked(listEncounters).mockResolvedValue(emptyPage)
+    vi.mocked(listPatients).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          mrn: 'MC-2026-000001',
+          full_name: 'Ahmed Raza',
+          date_of_birth: '1990-05-14',
+          sex: 'Male',
+          phone: '+923001234567',
+          blood_group: 'O+',
+          status: 'Active',
+          created_at: anHourAgo(),
+        },
+      ],
+    })
+    const created: Encounter = {
+      ...draftEncounter({ appointment: null }),
+      reason_for_visit: 'Fever for three days',
+      notes: null,
+      diagnoses: [],
+      corrections: [],
+      finalised_by: null,
+      finalised_at: null,
+      created_by: 'doctor1',
+      updated_at: anHourAgo(),
+    }
+    vi.mocked(startEncounter).mockResolvedValue(created)
+    renderPage()
+    await waitFor(() => {
+      expect(screen.getByText('No open encounters.')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByLabelText('Search patient by MRN or name'),
+      'Ahmed',
+    )
+    await user.click(screen.getByRole('button', { name: 'Find patient' }))
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Ahmed Raza (MC-2026-000001)' }),
+      ).toBeInTheDocument()
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Ahmed Raza (MC-2026-000001)' }),
+    )
+    await user.type(
+      screen.getByLabelText('Reason for visit'),
+      'Fever for three days',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Start walk-in encounter' }),
+    )
+    await waitFor(() => {
+      expect(screen.getByText('Encounter started.')).toBeInTheDocument()
+    })
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByText('Encounter started.')).not.toBeInTheDocument()
+  })
 })
