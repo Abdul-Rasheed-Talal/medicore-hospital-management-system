@@ -27,6 +27,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from appointments.services import repoint_appointments_for_merge
 from audit.services import record_event
+from encounters.services import repoint_encounters_for_merge
 
 from .crypto import hash_national_id, mask_national_id, normalize_national_id
 from .models import DuplicateCandidate, Patient, PatientCorrection
@@ -401,8 +402,9 @@ def merge_patients(*, user, kept, losing, reason):
     """Merge two records (US3-5, FR-007/FR-009). Admin only (enforced by
     the view). The losing record becomes Merged and points at the
     surviving record; it is never hard-deleted. The losing record's
-    appointments re-point to the survivor (Spec 004 D-15) — inside the
-    same transaction, so a refused re-point rolls the whole merge back."""
+    appointments re-point to the survivor (Spec 004 D-15) and its
+    encounters re-point too (Spec 005 edge case) — inside the same
+    transaction, so a refused re-point rolls the whole merge back."""
     if not (reason or "").strip():
         raise DRFValidationError(
             {"reason": "A reason is required when merging patient records."}
@@ -427,6 +429,10 @@ def merge_patients(*, user, kept, losing, reason):
         # duplicate record. Raises before any change if re-pointing
         # would double-book the survivor.
         repoint_appointments_for_merge(user=user, kept=kept, losing=losing)
+        # Spec 005 edge case: encounters belong to the person too.
+        # Raises before any change if the loser's open draft would
+        # collide with the survivor's own open draft (E-05).
+        repoint_encounters_for_merge(user=user, kept=kept, losing=losing)
         losing.status = Patient.Status.MERGED
         losing.merged_into = kept
         losing.status_reason = reason.strip()

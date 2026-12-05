@@ -38,7 +38,7 @@ starts, finishes, or a decision changes it.
 | M2 | Hospital Setup | 003 | Spec 003 **Approved** 2026-11-25 (D-08–D-15); T03 backend merged 2026-11-26 (upstream PR #11); T04 frontend merged 2026-11-27 (upstream PR #13, main `307375f`); T05 tests merged 2026-11-28 (upstream PR #14, main `b249347`); T06 review merged 2026-11-28 (upstream PR #15, main `d3c4cf3`). **Complete — tagged M2-v1.0.0** 2026-11-28 on `d3c4cf3` (PR #15 merge) | M2-v1.0.0 |
 | M3 | Patient Registration | 001 | **Approved** 2026-11-22 (D-01–D-13); T03 backend merged 2026-11-29 (upstream PR #16, main `545c07a`); T04 frontend merged 2026-11-29 (upstream PR #17, main `d0ebaf7`); T05 tests merged 2026-11-30 (upstream PR #19, main `3e244ff`); T06 review merged 2026-12-01 (upstream PR #20, main `f853ce6`); **Complete, tagged M3-v1.0.0 on `f853ce6`** | M3-v1.0.0 |
 | M4 | Appointments | 004 | Spec 004 **Approved** 2026-11-29 (D-09–D-15); merged 2026-11-29 (upstream PR #18, main `41bd18b`); T03 backend merged 2026-12-01 (upstream PR #21, main `91a0065`); T04 frontend merged 2026-12-02 (upstream PR #22, main `15a7dd5`); T05 tests merged 2026-12-02 (upstream PR #23, main `1086b34`); T06 review merged 2026-12-03 (upstream PR #25, main `d7c1c05`). **Complete — tagged M4-v1.0.0** 2026-12-03 on `d7c1c05` (PR #25 merge) | M4-v1.0.0 |
-| M5 | Encounters | 005 | Spec 005 **Approved** 2026-12-03 (E-09–E-15); merged 2026-12-03 (upstream PR #24, main `fb30b3c`); T03 backend merged 2026-12-03 (upstream PR #26, main `4b33d97`); T04 frontend in progress | — |
+| M5 | Encounters | 005 | Spec 005 **Approved** 2026-12-03 (E-09–E-15); merged 2026-12-03 (upstream PR #24, main `fb30b3c`); T03 backend merged 2026-12-03 (upstream PR #26, main `4b33d97`); T04 frontend merged 2026-12-04 (upstream PR #27, main `7ef9a53`); T05 tests in progress | — |
 | M6 | Laboratory | 007 | **Decided 2026-11-22: Laboratory** is the P1 supporting module | — |
 | M7 | Prescription | 006 | Spec draft, awaiting approval — own module (owner decision 2026-11-22) | — |
 | M8 | Billing | 008 | Spec draft, awaiting approval — own module (owner decision 2026-11-22) | — |
@@ -90,7 +90,8 @@ model + MRN; `M3-T03-B`: registration API + duplicate review).
 - **M4-T06** — Review + converge: verify Spec 004 against T03/T04/T05, fix gaps test-first. **Done 2026-12-03** — verified Spec 004 US1–US6, FR-001–FR-016, SC-001–SC-007, D-01–D-15; two issues fixed test-first (PatientsPage stale-response race; date-rotted AppointmentsPage test); CI failed on 3 reschedule tests (test bug — hard-coded 10:00 target equalled the fixture's own start in the 09:30–10:00 window), fixed by deriving the target from the fixture start; module complete, tagged M4-v1.0.0 on `d7c1c05` (upstream PR #25).
 - **M5-T01** — Spec 005 approved 2026-12-03 (Q-001–Q-007 resolved as E-09–E-15). **M6-T01 / M7-T01 / M8-T01 / M9-T01 / M10-T01** — specs written, drafts awaiting owner/supervisor approval.
 - **M5-T03** — Encounters backend (Encounter/EncounterNote/DiagnosisEntry/EncounterCorrection models + API, author-only rules, finalise + traceable corrections, schedule-context view for Receptionist, no clinical access for Admin). **Done**, merged 2026-12-03 (upstream PR #26, main `4b33d97`; all 4 CI checks green).
-- **M5-T04** — Encounters frontend (Doctor work queue, encounter detail with draft edit / finalise / traceable correction, walk-in start, start from arrived appointment, patient encounter history). **In progress 2026-12-04.**
+- **M5-T04** — Encounters frontend (Doctor work queue, encounter detail with draft edit / finalise / traceable correction, walk-in start, start from arrived appointment, patient encounter history). **Done**, merged 2026-12-04 (upstream PR #27, main `7ef9a53`; all 4 CI checks green).
+- **M5-T05** — Encounters tests round (gap analysis vs Spec 005, encounters E2E journey, merge re-pointing fix). **In progress 2026-12-05.**
 
 ## Daily schedule
 
@@ -100,11 +101,11 @@ check-in reports the task worked on, what was finished, and the next task.
 | Week | Focus | Exit |
 |---|---|---|
 | 23–29 Nov 2026 | Specs 002 + 003 approved; M0-T03 scaffold unparked (23 Nov); M1-T03/T04/T05 merged (23–25 Nov); M2-T03 merged (26 Nov); M1-T06 review done + M1 tagged (27 Nov); M2-T04 merged (27 Nov); M2-T05 merged (28 Nov); M2-T06 review done + M2 tagged (28 Nov); M3-T03 backend merged (29 Nov); M3-T04 frontend merged (29 Nov); Spec 004 approved (29 Nov) | M1 tagged M1-v1.0.0; M2 tagged M2-v1.0.0, a day early |
-| 30 Nov–6 Dec | M3-T05 tests, M3-T06 review + **tag M3-v1.0.0**; M4 appointments begin; M4-T06 review + **tag M4-v1.0.0**; Spec 005 approved; M5-T03 backend merged | M3 tagged, M4 tagged, M5 underway |
-| 7–13 Dec | M5 Encounters (T04 frontend, T05 tests, T06 review + **tag M5-v1.0.0**) | M5 underway, tag due |
-| 14–20 Dec | M5 Encounters (T06 review + **tag M5-v1.0.0**) | M5 tagged |
-| 21 Dec–3 Jan | M6 Laboratory begins | M6 underway |
-| Jan 2027 | M5 encounters → **tag M5-v1.0.0**; M6 Laboratory → **tag M6-v1.0.0** | Outpatient flow complete |
+| 30 Nov–6 Dec | M3-T05 tests, M3-T06 review + **tag M3-v1.0.0**; M4 appointments begin; M4-T06 review + **tag M4-v1.0.0**; Spec 005 approved; M5-T03 backend merged; M5-T04 frontend merged (4 Dec); M5-T05 tests begin (5 Dec) | M3 tagged, M4 tagged, M5 underway |
+| 7–13 Dec | M5 Encounters (T05 tests, T06 review + **tag M5-v1.0.0**); Spec 007 (Laboratory) approval | M5 tagged, M6 unblocked |
+| 14–20 Dec | M6 Laboratory (T03 backend) | M6 underway |
+| 21 Dec–3 Jan | M6 Laboratory continues | M6 underway |
+| Jan 2027 | M6 Laboratory → **tag M6-v1.0.0**; M7 Prescription begins | Lab complete |
 | Feb 2027 | M6 Laboratory → **tag M6-v1.0.0**; M7 Prescription → **tag M7-v1.0.0** | Lab + prescription complete |
 | Mar 2027 | M8 Billing → **tag M8-v1.0.0**; M9 Online Payments → **tag M9-v1.0.0** | Billing + payments complete |
 | Apr 2027 | M10 Dashboard & Reports → **tag M10-v1.0.0**; M11 verification, security review, deployment, submission | Release candidate |

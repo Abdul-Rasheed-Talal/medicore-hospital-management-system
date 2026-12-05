@@ -504,4 +504,189 @@ describe('EncounterDetailPage', () => {
     })
     expect(vi.mocked(getEncounter)).not.toHaveBeenCalled()
   })
+
+  // --- M5-T05 gap tests -------------------------------------------------
+
+  it('correction form defaults to notes and hides the diagnosis picker until diagnosis is chosen (T04 judgement #2)', async () => {
+    const encounter = draftEncounter({
+      status: 'Finalized',
+      finalised_by: 'doctor1',
+      finalised_at: anHourAgo(),
+    })
+    vi.mocked(getEncounter).mockResolvedValue(encounter)
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Finalized')).toBeInTheDocument()
+    })
+    // Notes is the default target — the most common correction.
+    expect(screen.getByLabelText('What to correct')).toHaveValue('notes')
+    expect(
+      screen.queryByLabelText('Diagnosis entry'),
+    ).not.toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.selectOptions(
+      screen.getByLabelText('What to correct'),
+      'diagnosis',
+    )
+    expect(screen.getByLabelText('Diagnosis entry')).toBeInTheDocument()
+    expect(screen.getByLabelText('Diagnosis entry')).toHaveValue(
+      'dddddddd-dddd-dddd-dddd-dddddddddddd',
+    )
+  })
+
+  it('records a reason-for-visit correction (US3-1, all three targets)', async () => {
+    const encounter = draftEncounter({
+      status: 'Finalized',
+      finalised_by: 'doctor1',
+      finalised_at: anHourAgo(),
+    })
+    vi.mocked(getEncounter).mockResolvedValue(encounter)
+    vi.mocked(createCorrection).mockResolvedValue({
+      id: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      field: 'reason_for_visit',
+      diagnosis_entry: null,
+      old_value: 'Fever for three days',
+      new_value: 'Fever and sore throat',
+      author: 'doctor1',
+      reason: 'The throat complaint was missed at first.',
+      created_at: anHourAgo(),
+    })
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Finalized')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.selectOptions(
+      screen.getByLabelText('What to correct'),
+      'reason_for_visit',
+    )
+    await user.type(
+      screen.getByLabelText('Corrected value'),
+      'Fever and sore throat',
+    )
+    await user.type(
+      screen.getByLabelText('Reason for the correction'),
+      'The throat complaint was missed at first.',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Record correction' }),
+    )
+    await waitFor(() => {
+      expect(vi.mocked(createCorrection)).toHaveBeenCalledWith(ENCOUNTER_ID, {
+        target: 'reason_for_visit',
+        new_value: 'Fever and sore throat',
+        reason: 'The throat complaint was missed at first.',
+      })
+    })
+    // No diagnosis_id travels on a reason-for-visit correction.
+    expect(
+      (
+        vi.mocked(createCorrection).mock.calls[0][1] as unknown as Record<
+          string,
+          unknown
+        >
+      ).diagnosis_id,
+    ).toBeUndefined()
+  })
+
+  it('shows a load failure instead of the encounter', async () => {
+    vi.mocked(getEncounter).mockRejectedValue(
+      new ApiError(404, 'No encounter matches the given query.'),
+    )
+    renderDetail()
+    await waitFor(() => {
+      expect(
+        screen.getByRole('alert'),
+      ).toHaveTextContent('No encounter matches the given query.')
+    })
+    expect(
+      screen.queryByRole('button', { name: 'Finalize encounter' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Save changes' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('says so and calls no API when saving with nothing changed (diff pattern)', async () => {
+    const encounter = draftEncounter()
+    vi.mocked(getEncounter).mockResolvedValue(encounter)
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Fever for three days')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => {
+      expect(screen.getByText('No changes to save.')).toBeInTheDocument()
+    })
+    expect(vi.mocked(updateEncounter)).not.toHaveBeenCalled()
+  })
+
+  it('requires a diagnosis before adding one', async () => {
+    const encounter = draftEncounter()
+    vi.mocked(getEncounter).mockResolvedValue(encounter)
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Viral fever')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add diagnosis' }))
+    expect(screen.getByText('Enter a diagnosis first.')).toBeInTheDocument()
+    expect(vi.mocked(updateEncounter)).not.toHaveBeenCalled()
+  })
+
+  it('requires a corrected value for a correction', async () => {
+    const encounter = draftEncounter({
+      status: 'Finalized',
+      finalised_by: 'doctor1',
+      finalised_at: anHourAgo(),
+    })
+    vi.mocked(getEncounter).mockResolvedValue(encounter)
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Finalized')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    await user.type(
+      screen.getByLabelText('Reason for the correction'),
+      'A reason but no value.',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Record correction' }),
+    )
+    expect(
+      screen.getByText('Enter the corrected value.'),
+    ).toBeInTheDocument()
+    expect(vi.mocked(createCorrection)).not.toHaveBeenCalled()
+  })
+
+  it('keeps unsaved draft edits when the encounter reloads (M5-T05)', async () => {
+    // PROBE: the form-sync effect re-ran on every encounter object
+    // change, so any reload (StrictMode double-mount in dev, or the
+    // refetch after removing a diagnosis) wiped typed-but-unsaved
+    // edits back to the stored values. The sync must run only when a
+    // different encounter loads.
+    const encounter = draftEncounter()
+    vi.mocked(getEncounter)
+      .mockResolvedValueOnce(encounter)
+      .mockResolvedValueOnce({ ...encounter, diagnoses: [] })
+    vi.mocked(deleteDiagnosis).mockResolvedValue(undefined)
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Fever for three days')).toBeInTheDocument()
+    })
+    const user = userEvent.setup()
+    fireEvent.change(screen.getByLabelText('Clinical notes'), {
+      target: { value: 'Temperature 100F now.' },
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Remove diagnosis Viral fever' }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByText('Viral fever')).not.toBeInTheDocument()
+    })
+    expect(screen.getByLabelText('Clinical notes')).toHaveValue(
+      'Temperature 100F now.',
+    )
+  })
 })
