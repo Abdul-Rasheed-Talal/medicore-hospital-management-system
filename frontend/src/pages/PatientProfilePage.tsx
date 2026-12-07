@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
@@ -155,8 +155,18 @@ export default function PatientProfilePage() {
     void loadEncounters()
   }, [load, loadEncounters])
 
+  // Sync the correction form from the loaded patient — but only
+  // when a DIFFERENT patient loads (M5-T06). The patient object
+  // changes identity on every reload (e.g. after a status change),
+  // and re-syncing then would silently wipe typed-but-unsaved
+  // corrections back to the stored values — the same bug fixed on
+  // EncounterDetailPage in M5-T05. After a save the response already
+  // carries the saved values, so skipping the re-sync loses nothing.
+  const syncedPatientId = useRef<string | null>(null)
   useEffect(() => {
     if (!patient) return
+    if (syncedPatientId.current === patient.id) return
+    syncedPatientId.current = patient.id
     setFullName(patient.full_name)
     setDateOfBirth(patient.date_of_birth)
     setSex(patient.sex)

@@ -233,6 +233,39 @@ describe('AppointmentDetailPage — status actions (US2, US4, US6)', () => {
     )
   })
 
+  it('the reschedule form closes when the appointment is checked in (M5-T06)', async () => {
+    const user = userEvent.setup()
+    const appt = appointmentSoon()
+    vi.mocked(getAppointment).mockResolvedValue(appt)
+    vi.mocked(checkInAppointment).mockResolvedValue({
+      ...appt,
+      status: 'Arrived',
+      arrived_at: new Date().toISOString(),
+    })
+    renderDetail()
+    await waitFor(() =>
+      expect(screen.getByText('Ahmed Raza')).toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText('Duration') as HTMLSelectElement).value,
+      ).toBe('30'),
+    )
+    expect(screen.getByLabelText('New date')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    await waitFor(() =>
+      expect(screen.getByText('Patient checked in.')).toBeInTheDocument(),
+    )
+    // M5-T06 verdict: this page has the same form-sync-effect shape
+    // as the EncounterDetailPage bug fixed in M5-T05, but it is NOT
+    // a live bug here — the reschedule form renders only for a
+    // Scheduled appointment, so every setAppointment path that
+    // changes the object either saves the reschedule itself (values
+    // already equal) or moves the appointment out of Scheduled and
+    // unmounts the form. There is no flow that wipes a usable draft.
+    expect(screen.queryByLabelText('New date')).not.toBeInTheDocument()
+  })
+
   it('disables check-in outside the window, with an explanation', async () => {
     vi.mocked(getAppointment).mockResolvedValue(appointmentLater())
     renderDetail()

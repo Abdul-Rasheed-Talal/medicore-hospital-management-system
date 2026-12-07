@@ -320,6 +320,44 @@ describe('PatientProfilePage', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps unsaved corrections when the status is changed (M5-T06)', async () => {
+    const user = userEvent.setup()
+    vi.mocked(changePatientStatus).mockResolvedValueOnce({
+      ...patientDetail,
+      status: 'Inactive',
+    } as never)
+    renderPage()
+    await screen.findByText('Ahmed Raza')
+    const phoneInput = screen.getByLabelText('Phone')
+    // Wait for the form to be populated before typing (same race as
+    // the "saves only the changed fields" test).
+    await waitFor(() =>
+      expect(phoneInput).toHaveValue('+923001234567'),
+    )
+    await user.clear(phoneInput)
+    await user.type(phoneInput, '+923009999999')
+    await user.selectOptions(
+      screen.getByLabelText('New status'),
+      'Inactive',
+    )
+    await user.type(
+      screen.getByLabelText('Reason for status change'),
+      'No longer attending.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Change status' }))
+    await waitFor(() =>
+      expect(
+        screen.getByText('Status changed to Inactive.'),
+      ).toBeInTheDocument(),
+    )
+    // PROBE (M5-T06): the status change replaces the patient object,
+    // and the form-sync effect re-runs on every patient change — the
+    // typed-but-unsaved phone correction is silently wiped back to
+    // the stored value. Same shape as the EncounterDetailPage bug
+    // fixed in M5-T05.
+    expect(phoneInput).toHaveValue('+923009999999')
+  })
+
   it('merges a losing record by MRN for Admin only (US3-5)', async () => {
     const user = userEvent.setup()
     currentUser = adminUser
