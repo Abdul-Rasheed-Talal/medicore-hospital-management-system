@@ -4,12 +4,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft — not yet approved by the owner. **CHOSEN as module M6 on
-2026-11-22 by the owner: Laboratory is the P1 supporting module** (Master
-Plan §17 Phase 6 pick). Prescription (Spec 006) and Billing (Spec 008) stay
-deferred candidates. This spec is now committed scope in the module plan, but
-its content is still a draft awaiting the owner's approval before any
-implementation. Do not implement this spec until the owner approves it.
+**Status**: APPROVED 2026-12-07 (owner approved Q-001–Q-006 as proposed, recorded as L-08–L-13 below). **CHOSEN as module M6 on 2026-11-22 by the owner: Laboratory is the P1 supporting module** (Master Plan §17 Phase 6 pick). Prescription (Spec 006) and Billing (Spec 008) stay deferred candidates. This spec is now committed scope in the module plan, and the Open Questions below are resolved.
 
 **Input**: Master Plan v1.0 (22 November 2026, draft planning baseline),
 §4 P1 candidate laboratory requests and result entry, §5 Laboratory Staff
@@ -31,13 +26,12 @@ with no trace. The laboratory workflow (WF-03) makes each step explicit and
 traceable: request → collected → received → in-progress → completed
 (or cancelled), with specimen details, a result value with unit and
 reference range, a result author with timestamps, and approval where
-required.
+required (not required in v1, L-10).
 
 This spec is deliberately narrow: one test request per record, linked to a
 patient and an encounter, processed through controlled states by Lab staff,
-with results entered and approved under traceable rules. It does not include
-laboratory analyzers or imaging integration, a test catalog (see Open
-Questions, Q-001), pharmacy, billing, or a patient portal.
+with results entered under traceable rules. It does not include
+laboratory analyzers or imaging integration, a test catalog (see L-08), pharmacy, billing, or a patient portal.
 
 ### Scope
 
@@ -58,8 +52,8 @@ Questions, Q-001), pharmacy, billing, or a patient portal.
 - Integration with medical devices, laboratory analyzers, imaging systems,
   or national health infrastructure (Master Plan §4.3)
 - A test catalog / service catalog — whether tests come from an
-  admin-managed catalog or free text is an Open Question (Q-001); v1
-  identifies the test by name as entered on the request
+  admin-managed catalog or free text is decided in L-08 (free text in v1,
+  no catalog yet); v1 identifies the test by name as entered on the request
 - Pharmacy and inventory, billing, nursing observations, patient portal
 - Clinical interpretation of results or treatment advice based on results —
   the system records results; it does not interpret them (Master Plan §4.3)
@@ -141,7 +135,7 @@ An invalid transition (e.g. Requested → Completed) is refused.
    result value with unit and reference range,
    **Then** a result record is created with the Lab staff member as author
    and entered-at timestamp, and the request status becomes Completed
-   (subject to the approval rule, Q-003).
+   (no separate approval step in v1, L-10).
 4. **Given** a request in Requested status, **When** Lab staff try to enter
    a result (skipping collection/processing), **Then** the action is
    refused — results are entered only from In-progress status.
@@ -158,18 +152,18 @@ An invalid transition (e.g. Requested → Completed) is refused.
    **Then** the action is denied — processing and result entry are Lab
    staff work (see Permissions).
 
-### User Story 3 — Approve and correct a result; clinician reviews it (Priority: P3)
+### User Story 3 — Correct a result; clinician reviews it (Priority: P3)
 
-Where approval is required, a result is approved before it counts as the
-completed result; a completed result that turns out to be wrong is
-corrected through a traceable correction, never a silent overwrite. The
+A result entered by Lab staff completes the request — there is no separate
+approval step in v1 (L-10). A completed result that turns out to be wrong
+is corrected through a traceable correction, never a silent overwrite. The
 requesting Doctor can review the completed result.
 
 **Why this priority**: Approval and correction are the trust controls on
 the result (Master Plan §6 M08 "approval status if required", §12.4).
 They are P3 because the basic request → result flow (P1/P2) must work
-first, and whether approval is mandatory for all results is itself an Open
-Question (Q-003).
+first, and approval was an open question, now decided in L-10 (not
+mandatory in v1).
 
 **Independent Test**: A completed result can be corrected with a reason,
 leaving the original value visible in the correction history; the
@@ -185,7 +179,8 @@ cannot.
    history.
 2. **Given** a completed result, **When** the requesting Doctor views it,
    **Then** they see the result value, unit, reference range, author, and
-   entered-at / approved-at timestamps.
+   entered-at timestamp (approved-at is empty in v1 — no approval step,
+   L-10).
 3. **Given** a completed result, **When** a Receptionist, Billing user, or
    Pharmacist tries to view it, **Then** access is denied — results are
    restricted to Lab staff and care staff (M08).
@@ -208,7 +203,7 @@ cannot.
   or remain readable as history (archive); no lab record is deleted
   because the patient status changed.
 - What happens when a test request names a test the lab does not perform?
-  There is no catalog check in v1 (Q-001); the request is created as
+  There is no catalog check in v1 (L-08); the request is created as
   entered, and Lab staff cancel it with a reason if it cannot be
   performed. A catalog would prevent this; its absence is a known v1
   limitation.
@@ -219,7 +214,7 @@ cannot.
 - What happens when a result value is outside its reference range? The
   system records the value as entered; it does not flag, interpret, or
   alert — interpretation is clinical work, not a system function in v1
-  (see Open Questions, Q-004).
+  (see L-11).
 - What happens when Lab staff try to view a patient's full record? They
   cannot — Lab staff see the request queue with minimum patient
   identifiers (MRN, name) and the linked encounter's request context
@@ -250,8 +245,8 @@ cannot.
   with result author and timestamps (entered-at; approved-at where
   approval applies) (Master Plan §6 M08, §11 LabResult).
 - **FR-015b**: Result approval, where required, MUST be recorded (approver,
-  timestamp). Whether approval is mandatory for all results or only some
-  is an Open Question (Q-003); the approval fields exist regardless.
+  timestamp). Approval is not mandatory in v1 (L-10): a result entered by
+  Lab staff completes the request; the approval fields exist regardless.
 - **FR-015c**: Corrections to a completed result MUST be recorded as
   separate correction rows (field, old value, new value, author,
   timestamp, reason). The original value MUST remain visible in the
@@ -293,7 +288,7 @@ cannot.
   (required text, e.g. "4.0–11.0"), author (FK → User, Lab staff,
   required), entered-at (DateTime), approved-by (FK → User, nullable),
   approved-at (DateTime, nullable), approval status (Pending / Approved /
-  Not required — see Q-003). One request may have one or more results
+  Not required; in v1 every result is Not required — see L-10). One request may have one or more results
   (Master Plan §11.2).
 - **LabResultCorrection**: One traceable change to a completed result. Key
   attributes: result (FK → LabResult), field, old value, new value,
@@ -337,7 +332,7 @@ cannot.
 | Receptionist / Registration | No | No | No | No | No |
 | Doctor / Clinician | Yes — on a finalised encounter, as requester | No | No | Yes — own requests, before completion | Yes — requests they made and their results |
 | Nurse | No in this spec | No | No | No | No in this spec — granted only as the nursing spec (M07) allows |
-| Lab Technician | No | Yes — status changes and result entry | Yes, where approval applies (see Q-003) | Yes — before completion, with reason | Yes — the lab queue, with minimum patient identifiers (MRN, name) only |
+| Lab Technician | No | Yes — status changes and result entry | No — no separate approval step in v1 (L-10) | Yes — before completion, with reason | Yes — the lab queue, with minimum patient identifiers (MRN, name) only |
 | Pharmacist | No | No | No | No | No |
 | Billing | No | No | No | No | No — clinical content hidden unless specifically needed (Master Plan §5); not granted here |
 
@@ -375,11 +370,13 @@ optional; patient statuses Active / Inactive / Merged / Archived.
 - The hospital is a single organisation; one deployment instance (Master Plan
   §2.4).
 - Authentication and RBAC (Master Plan M01), patient registration (Spec 001,
-  M03), and encounters (Spec 005, M05) exist before this feature; lab
-  endpoints assume a signed-in user with a role.
-- **Candidate status**: this feature is implemented only if the owner
-  explicitly includes it (Master Plan §4.2 P1 Candidate, §17 Phase 6 — one
-  supporting module, not all in parallel).
+  M03), and encounters (Spec 005, M05 — approved 2026-12-03, implemented)
+  exist before this feature; lab endpoints assume a signed-in user with a
+  role.
+- **Candidate status**: the owner chose Laboratory as the P1 supporting
+  module (M6) on 2026-11-22 and approved this spec on 2026-12-07; it is
+  committed scope, not a candidate (Master Plan §4.2 P1 Candidate, §17
+  Phase 6 — one supporting module, not all in parallel).
 - All demo/test data is synthetic; no real patient records are used.
 - Display timezone for dates/times is Asia/Karachi; timestamps are stored in
   UTC and displayed in Asia/Karachi (ADR-001).
@@ -428,11 +425,46 @@ Spec 005's E-01…E-08, or Spec 006's P-01…P-05.
    result entry.** Rationale: a bare number without a unit or a reference
    range is not a usable result (M08: "result values/units/reference
    information where defined"). The reference range is entered per result
-   in v1 (its source is Open Question Q-002).
+   in v1 (see L-09).
+8. **L-08 (Q-001) — Test name is free text in v1; there is no
+   admin-managed test catalog yet.** Rationale: no catalog source or
+   maintenance owner exists yet, and a catalog would delay the module. A
+   request names the test as entered, and a wrong test is handled by
+   cancellation with a reason (L-05). A catalog can be added later by the
+   hospital-setup feature without changing the request model.
+9. **L-09 (Q-002) — The reference range is entered per result by Lab
+   staff.** Rationale: ranges can vary by age/sex and by the test, so no
+   standard table is guessed in v1; the person entering the result
+   supplies the range that applies to that result (L-07).
+10. **L-10 (Q-003) — No separate result-approval step in v1; a result
+    entered by Lab staff completes the request.** Rationale: the Master
+    Plan says "approval status if required" without saying when it is
+    required, and no approval workflow or approver role is defined;
+    adding one would be speculative. The approval fields exist in the data
+    model (approved-by, approved-at, approval status) and stay unused in
+    v1 — every result is "Not required".
+11. **L-11 (Q-004) — The system does not flag results outside the reference
+    range in v1; the requesting Doctor interprets the value.** Rationale:
+    flagging is a step toward clinical interpretation, which is out of
+    scope (Master Plan §4.3); the system records the value as entered.
+12. **L-12 (Q-005) — Any Lab staff member may correct a completed result,
+    with a reason and a traceable record.** Rationale: correction is a Lab
+    staff function (FR-015c); restricting it to the original author or a
+    supervisor would need a supervision rule that does not exist yet, and
+    would block corrections when the author is absent. The correction
+    record (old value, new value, author, timestamp, reason) keeps it
+    traceable whoever makes it.
+13. **L-13 (Q-006) — No turnaround-time expectation or overdue rule in
+    v1.** Rationale: no Master Plan rule exists, and inventing one (for
+    example how long a request may sit in each state) would be
+    speculative. Turnaround expectations can be added once the lab
+    workflow has run and real timings are known.
 
 ## Open Questions
 
-1. **Q-001 — Does the test name come from an admin-managed test catalog, or
+All open questions Q-001–Q-006 are RESOLVED as L-08–L-13 above (approved 2026-12-07). No open questions remain in this spec.
+
+~~1. **Q-001 — Does the test name come from an admin-managed test catalog, or
    stay free text?** A catalog (M02 reference data) would prevent requests
    for tests the lab does not perform, but needs a catalog source and
    maintenance ownership. Undecided; v1 uses the test name as entered on
@@ -463,13 +495,13 @@ Spec 005's E-01…E-08, or Spec 006's P-01…P-05.
    second person or a supervisor is undecided.
 6. **Q-006 — Is there a turnaround-time expectation (e.g. how long a request
    may sit in each state) or an overdue rule?** No Master Plan rule exists.
-   Undecided and not implemented in v1.
+   Undecided and not implemented in v1.~~
 
 ## Deferred (not decided here)
 
 - **Test catalog / service catalog (M02)**: whether tests are catalogued is
-  Open Question Q-001; the catalog itself belongs to the hospital-setup
-  feature, not this spec.
+  decided in L-08 (free text in v1, no catalog yet); the catalog itself
+  belongs to the hospital-setup feature, not this spec.
 - **Analyzer / device integration**: explicitly out of scope (Master Plan
   §4.3).
 - **Clinical interpretation of results**: out of scope (Master Plan §4.3);
@@ -479,7 +511,6 @@ Spec 005's E-01…E-08, or Spec 006's P-01…P-05.
   open decisions) are listed in the contents but absent from the document.
   Explicitly deferred: they must be supplied or formally deferred before
   release planning (Phase 8), but they do not block this feature.
-- **Candidate status**: inclusion of this feature is itself deferred to the
-  owner's priority call (Master Plan §17 Phase 6). If the owner picks
-  prescription or billing instead, this spec stays a draft and is not
-  implemented.
+- **Candidate status**: resolved — the owner chose Laboratory as the P1
+  supporting module (M6) on 2026-11-22 and approved this spec on
+  2026-12-07, so this deferral no longer applies.
