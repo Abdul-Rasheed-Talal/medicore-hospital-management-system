@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "patients",
     "appointments",
     "encounters",
+    "laboratory",
     "audit",
     "reporting",
 ]
