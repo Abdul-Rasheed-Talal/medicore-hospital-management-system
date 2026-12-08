@@ -359,38 +359,59 @@ chronological order.
 Rules: no treatment recommendations or automated dosing decisions (Master
 Plan M06). No pharmacy dispensing/stock logic — that is M12, out of scope.
 
-### 3.12 LabRequest (`laboratory`) — M6
+### 3.12 LabRequest (`laboratory`) — M6 (Spec 007, approved 2026-12-07)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
 | patient | FK → Patient | Yes | Denormalised link for the lab queue; must always agree with the encounter's patient |
-| encounter | FK → Encounter, nullable | — | Null only if a request without an encounter is approved by the lab spec |
-| requester | FK → User (Doctor) | Yes | |
-| test_name | varchar(255) | Yes | From the test catalogue if one is approved (see OQ-8); free text until then |
-| specimen_details | text, optional | No | |
-| priority | enum: Routine / Urgent, nullable | No | Default Routine if the spec adopts it |
-| status | enum: Requested / Collected / Received / In-progress / Completed / Cancelled | — | Default Requested |
+| encounter | FK → Encounter | Yes | Must be Finalized at creation (L-02); no standalone requests in v1 |
+| requester | FK → User (Doctor) | Yes | The requesting Doctor (L-03) |
+| test_name | varchar(255) | Yes | Free text in v1; no admin-managed test catalog (L-08) |
+| specimen_type | varchar(255), nullable | No | Optional at creation; required at the Collected step (FR-014a) |
+| collected_at | datetime, nullable | No | Defaults to now at collection; cannot be in the future |
+| collected_by | FK → User, nullable | No | The signed-in Lab user at collection (server-side, never client-supplied) |
+| status | enum: Requested / Collected / Received / In-progress / Completed / Cancelled | — | Default Requested; DB check constraint on the six values |
 | created_by | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
+| cancelled_by | FK → User, nullable | No | |
+| cancelled_at | datetime, nullable | No | |
+| cancellation_reason | text | No | Required when cancelling (L-05) |
 
-### 3.13 LabResult (`laboratory`) — M6
+Rules: state machine Requested → Collected → Received → In-progress → Completed, with Cancelled from any pre-Completed state (L-04); Completed is terminal and is reached only by entering a result; no hard delete (FR-022). On patient merge, requests re-point to the surviving record (Spec 007 edge case; `lab.request_repointed` audit per request); on archive they remain readable as history. No `priority` field and no `specimen_details` free-text field in v1 — neither is in the approved spec.
+
+### 3.13 LabResult (`laboratory`) — M6 (Spec 007, approved 2026-12-07)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
-| lab_request | FK → LabRequest | Yes | |
-| result_value | varchar(255) | Yes | Value as recorded; numeric vs text decided by the lab spec |
-| unit | varchar(50), nullable | No | e.g. "mg/dL" |
-| reference_range | varchar(255), nullable | No | Reference information where defined |
-| status | enum: Draft / Finalised / Approved | — | Default Draft; approval step only if the lab spec requires it |
+| request | FK → LabRequest | Yes | One request may have one or more results (L-01 — a panel) |
+| value | text | Yes | Value as recorded (L-07) |
+| unit | text | Yes | e.g. "mg/dL" (L-07) |
+| reference_range | text | Yes | Entered per result by Lab staff (L-09) |
 | author | FK → User | Yes | Who entered the result |
-| approved_by | FK → User, nullable | — | Null until/unless approved |
+| entered_at | datetime (UTC) | — | auto_now_add |
+| approval_status | enum: Pending / Approved / Not required | — | Default "Not required"; no approval step in v1 (L-10), so every result is "Not required" |
+| approved_by | FK → User, nullable | — | Unused in v1 |
+| approved_at | datetime, nullable | — | Unused in v1 |
 | created_at / updated_at | datetime (UTC) | — | |
 
-Rules: result entry and result approval are separate duties where the
-approved workflow requires it; unauthorised users cannot alter results.
-Corrections to a finalised result are traceable, not silent overwrites.
+Rules: entering a result completes the request (L-10); a further result on a Completed request adds a panel row and the request stays Completed. No out-of-range flagging in v1 — the requesting Doctor interprets the value (L-11). No turnaround-time / overdue rule in v1 (L-13). Corrections to a completed result are traceable, not silent overwrites (see §3.13a).
+
+### 3.13a LabResultCorrection (`laboratory`) — M6 (Spec 007, approved 2026-12-07)
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| id | UUID PK | — | |
+| result | FK → LabResult | Yes | |
+| field | enum: value / unit / reference_range | Yes | Only the three required result fields are correctable (FR-015a) |
+| old_value | text | Yes | The value before the correction — the original stays visible in history |
+| new_value | text | Yes | The corrected value |
+| author | FK → User | Yes | Any Lab staff member may correct (L-12) |
+| reason | text | Yes | Required |
+| created_at | datetime (UTC) | — | |
+
+Rules: append-only. A wrong test name is not correctable — a wrong test is handled by cancelling the request and creating a new one (L-08).
 
 ### 3.14 Invoice (`billing`) — M8
 
@@ -511,7 +532,7 @@ and exact fields are decided by the organization/billing specs.
 | Encounter | Draft / Finalized | Draft → Finalized. Finalized is terminal; changes only via EncounterCorrection (Spec 005 E-11). |
 | Prescription [P1] | Draft / Finalised / Cancelled | Draft → Finalised / Cancelled. Finalised → Cancelled (audited). |
 | LabRequest [P1] | Requested / Collected / Received / In-progress / Completed / Cancelled | Forward through the chain; Cancelled from any pre-Completed state. |
-| LabResult [P1] | Draft / Finalised / Approved | Draft → Finalised → Approved (approval step only if the lab spec requires it). |
+| LabResult [P1] | No states — a result is entered once and is complete on entry (L-10) | Entering a result completes its request; changes only via LabResultCorrection (Spec 007 L-12). No Draft / Finalised / Approved lifecycle in v1. |
 | Invoice [P1] | Unpaid / Partially paid / Paid / Voided / Refunded | Unpaid → Partially paid → Paid as payments arrive; → Voided / Refunded only via the approved audited process. |
 | Payment [P1] | Recorded / Voided / Refunded | Recorded → Voided / Refunded (audited). |
 
@@ -525,8 +546,10 @@ and exact fields are decided by the organization/billing specs.
   scheduled_start)`, `(patient, scheduled_start)`, `status`.
 - Encounter: `(patient, encounter_datetime)`, `(clinician, encounter_datetime)`,
   `status`.
-- LabRequest: `(patient, created_at)`, `status`; LabResult:
-  `(lab_request, created_at)`.
+- LabRequest: `(patient, created_at)`, `(encounter, created_at)`,
+  `(requester, created_at)`, `(status, created_at)`; LabResult:
+  `(request, entered_at, created_at)`; LabResultCorrection:
+  `(result, created_at)`.
 - Invoice: `invoice_number` (unique), `(patient, created_at)`, `status`;
   Payment: `(invoice, paid_at)`.
 - AuditEvent: `(target_type, target_id)`, `action`, `timestamp`,

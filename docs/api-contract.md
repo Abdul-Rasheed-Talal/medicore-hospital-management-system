@@ -352,19 +352,23 @@ OQ-7 (walk-in encounters) RESOLVED 2026-12-03 (M5-T01): walk-in recording by the
 No dosing recommendations, no automated treatment advice — the API records
 what a clinician entered, nothing more.
 
-## 11. `/api/lab-requests/` and `/api/lab-results/` — Laboratory **[M6]** (Spec 007, draft)
+## 11. `/api/lab-requests/` and `/api/lab-results/` — Laboratory **[M6]** (Spec 007, approved 2026-12-07)
+
+Lab staff see the queue with minimum patient identifiers only (MRN + name — never `national_id`, L-06). Doctors see only their own requests. **Admin has NO lab access in v1** (Spec 007 permissions table; Master Plan §5: no automatic entitlement to clinical content). Receptionist / Billing / Pharmacist / Nurse are denied on all lab endpoints. There is **no approval step in v1** (L-10): entering a result completes the request, and every result's `approval_status` is `"Not required"`; the `approved_by` / `approved_at` fields exist in the data model but stay unused. No `DELETE` and no `PUT` on any lab endpoint (405) — lab records are never hard-deleted (FR-022). No separate `GET .../results/` list endpoint: results are nested in the request detail.
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `GET /api/lab-requests/` | Lab Technician, Doctor (own requests), Admin | `?patient=&encounter=&status=&page=` | Paginated: `{ id, patient, encounter, requester, test_name, specimen_details, priority, status }`. |
-| `POST /api/lab-requests/` | Doctor | `{ patient, encounter, test_name, specimen_details, priority }` | `201` LabRequest (status Requested). |
-| `GET /api/lab-requests/{id}/` | Lab Technician, Doctor (authorised), Admin | — | `200` LabRequest object. |
-| `POST /api/lab-requests/{id}/status/` | Lab Technician, Admin | `{ "status": "Collected" \| "Received" \| "In-progress" \| "Completed" \| "Cancelled", "reason": "..." }` | `200` LabRequest object. Only valid transitions; `reason` mandatory for Cancelled. |
-| `GET /api/lab-requests/{id}/results/` | Lab Technician, Doctor (authorised), Admin | — | `200 [ LabResult ]`. |
-| `POST /api/lab-requests/{id}/results/` | Lab Technician | `{ result_value, unit, reference_range }` | `201` LabResult (status Draft). |
-| `PATCH /api/lab-results/{id}/` | Lab Technician (author, while Draft) | `{ result_value, unit, reference_range }` | `200` LabResult object. |
-| `POST /api/lab-results/{id}/finalize/` | Lab Technician (author) | — | `200` LabResult (Finalised). |
-| `POST /api/lab-results/{id}/approve/` | Lab Technician (approver — not the author, if the spec requires separation), Admin | — | `200` LabResult (Approved). Only if the lab spec adopts the approval step. |
+| `GET /api/lab-requests/` | Lab Technician (queue), Doctor (own requests only) | `?patient=&encounter=&status=&requester=&ordering=&page=` | Paginated (20/page, max 100), default ordering `created_at` ascending (FIFO queue): `{ id, patient: { id, mrn, full_name }, encounter: { id, status, encounter_datetime }, requester, test_name, specimen_type, collected_at, collected_by, status, results: [ ... ], created_by, created_at, updated_at, cancelled_by, cancelled_at, cancellation_reason }`. |
+| `POST /api/lab-requests/` | Doctor | `{ patient, encounter, test_name, specimen_type? }` | `201` LabRequest (status Requested). The encounter must be Finalized and belong to the patient (L-02); the patient must be Active; `test_name` is required free text (L-08, no catalog in v1). Standalone requests and draft-encounter requests are refused with `400`. |
+| `GET /api/lab-requests/{id}/` | Lab Technician, requesting Doctor | — | `200` LabRequest object, with `results` nested (each result with its `corrections`). |
+| `POST /api/lab-requests/{id}/advance/` | Lab Technician | `{ "status": "Collected" \| "Received" \| "In-progress", "specimen_type"?, "collected_at"? }` | `200` LabRequest object. Exactly the next state in the chain (L-04); skipping or going backwards is refused with `400`. Specimen type is required at Collected (FR-014a; a type given at creation satisfies it); `collected_by` is the signed-in Lab user, `collected_at` defaults to now and cannot be in the future. Completed is reached only by entering a result; Cancelled only via `cancel/` — naming either here is refused. |
+| `POST /api/lab-requests/{id}/cancel/` | Requesting Doctor (own requests), Lab Technician | `{ "reason": "..." }` | `200` LabRequest (Cancelled). Before completion only (L-05); `reason` is required; Completed is terminal and cannot be cancelled. |
+| `POST /api/lab-requests/{id}/results/` | Lab Technician | `{ value, unit, reference_range }` | `201` LabResult. All three fields required (L-07, L-09). From In-progress the request becomes Completed; a further result on a Completed request adds a panel row and the request stays Completed (L-01). Requests in Requested / Collected / Received / Cancelled cannot take a result (`400`). |
+| `GET /api/lab-results/{id}/` | Lab Technician, requesting Doctor | — | `200` LabResult: `{ id, value, unit, reference_range, author, entered_at, approved_by: null, approved_at: null, approval_status: "Not required", corrections: [ ... ], created_at }`. |
+| `GET /api/lab-results/{id}/corrections/` | Lab Technician, requesting Doctor | — | `200` paginated correction history, chronological. |
+| `POST /api/lab-results/{id}/corrections/` | Lab Technician (any) | `{ "field": "value" \| "unit" \| "reference_range", "new_value", "reason" }` | `201` LabResultCorrection. Any Lab staff member may correct a completed result with a reason (L-12); the old value stays visible in the correction history — never a silent overwrite (FR-015c). |
+
+Audit events (FR-020): `lab.request_create`, `lab.status_change`, `lab.result_entry`, `lab.result_correct`, `lab.request_cancel`, `lab.request_repointed` — actor, action, target, timestamp, outcome. Audit metadata carries ids, MRN, and status only — no test name, no result values, no CNIC.
 
 ## 12. `/api/invoices/` and `/api/payments/` — Billing **[M8]** (Spec 008, draft)
 
