@@ -14,6 +14,8 @@ import AppointmentsPage from '@/pages/AppointmentsPage'
 import AppointmentDetailPage from '@/pages/AppointmentDetailPage'
 import EncountersPage from '@/pages/EncountersPage'
 import EncounterDetailPage from '@/pages/EncounterDetailPage'
+import LabRequestsPage from '@/pages/LabRequestsPage'
+import LabRequestDetailPage from '@/pages/LabRequestDetailPage'
 
 function Loading() {
   return <p className="text-sm text-muted-foreground">Loading…</p>
@@ -76,6 +78,8 @@ export default function App() {
             <Route path="appointments/:id" element={<AppointmentDetailPage />} />
             <Route path="encounters" element={<EncountersPage />} />
             <Route path="encounters/:id" element={<EncounterDetailPage />} />
+            <Route path="lab" element={<LabRequestsPage />} />
+            <Route path="lab/:id" element={<LabRequestDetailPage />} />
             <Route path="setup/departments" element={<DepartmentsPage />} />
             <Route path="setup/staff" element={<StaffPage />} />
             <Route path="setup/services" element={<ServicesPage />} />
