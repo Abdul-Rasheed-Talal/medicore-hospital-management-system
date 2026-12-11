@@ -38,8 +38,10 @@ import type { Paginated } from '@/lib/organization'
  *    call #1).
  * 2. The result-entry form is shown for In-progress AND Completed
  *    requests (T03 judgement call #2: a Completed request may take a
- *    further panel result). The client does not gate result entry by
- *    status beyond what the backend enforces.
+ *    further panel result). CONFIRMED in M6-T06: US2-4 was amended
+ *    so results are entered only from In-progress or Completed —
+ *    the client does not gate result entry by status beyond what
+ *    the backend enforces.
  */
 
 export type LabRequestStatus =

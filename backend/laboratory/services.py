@@ -2,9 +2,10 @@
 
 Business rules live here, not in views/serializers:
 
-- Create (US1, FR-014, L-02): Doctor only (enforced by the
+- Create (US1, FR-014, L-02, L-14): Doctor only (enforced by the
   permission class); Active patient only; the encounter must be
-  Finalized and its patient must match the request's patient. No
+  Finalized and its patient must match the request's patient, and
+  the requesting Doctor must be the encounter's clinician. No
   standalone requests in v1.
 - Advance (US2, FR-015, L-04): Lab staff only; exactly the next
   state in the chain (Requested → Collected → Received →
@@ -35,14 +36,16 @@ Judgement calls (for the M6-T06 review):
    error, as is any skip or backward move.
 2. ``results/`` accepts an In-progress request (which becomes
    Completed) AND a Completed request (which gains another result
-   row and stays Completed). US2-4's "results are entered only from
-   In-progress status" is read as the skipping-states rule — a
-   request in Requested / Collected / Received / Cancelled cannot
-   take a result. The two readings must coexist because L-01 (one
-   request may have one or more results — a panel) plus US2-3 (the
-   first result completes the request) together make a second result
-   impossible otherwise: there is no "expected result count" on a
-   request, so the system cannot know when a panel is finished.
+   row and stays Completed). RESOLVED in M6-T06 (owner decision
+   2026-12-11): US2-4 was amended so results are entered only from
+   In-progress or Completed status — Requested / Collected /
+   Received / Cancelled cannot take a result. The two readings had
+   to coexist because L-01 (one request may have one or more
+   results — a panel) plus US2-3 (the first result completes the
+   request) together make a second result impossible otherwise:
+   there is no "expected result count" on a request, so the system
+   cannot know when a panel is finished. The implementation is
+   unchanged; only the spec wording moved.
 3. ``specimen_type`` is optional at creation and required at the
    Collected step (FR-014a over US1-1's loose "giving specimen
    details" — the requirement is authoritative). A specimen type
@@ -87,13 +90,19 @@ Judgement calls (for the M6-T06 review):
 12. The requester is the signed-in Doctor (server-side, never
     client-supplied), and ``created_by`` is the same user. A
     client-supplied ``status`` on create is ignored — every request
-    starts Requested.
+    starts Requested. M6-T06 (L-14, owner decision 2026-12-11):
+    the requester must also be the encounter's clinician — a Doctor
+    may not order labs on another Doctor's finalised encounter
+    (Spec 005 E-12); refused with 403 and no leaked identity.
 """
 
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import (
+    PermissionDenied,
+    ValidationError as DRFValidationError,
+)
 
 from audit.services import record_event
 from encounters.models import Encounter
@@ -157,6 +166,15 @@ def create_request(*, user, data):
                 "encounter": "A test request may only be created on a "
                 "finalised encounter."
             }
+        )
+    # L-14 (M6-T06, owner decision 2026-12-11): only the encounter's
+    # clinician may order labs on it (Spec 005 E-12 — a Doctor sees
+    # only their own encounters). Refused with 403; the message names
+    # no other Doctor and no encounter details (FR-023).
+    if encounter.clinician_id != user.pk:
+        raise PermissionDenied(
+            "A test request may only be created on an encounter "
+            "you authored."
         )
     specimen_type = (data.get("specimen_type") or "").strip() or None
     with transaction.atomic():
@@ -279,8 +297,8 @@ def enter_result(*, user, request, data):
     panel row and the request stays Completed (judgement call #2)."""
     if request.status not in RESULT_ENTRY_STATUSES:
         raise DRFValidationError(
-            "Results are entered only from In-progress status — this "
-            f"request is {request.status}."
+            "Results are entered only from In-progress or Completed "
+            f"status — this request is {request.status}."
         )
     value = _require_non_blank(data, "value", "Result value")
     unit = _require_non_blank(data, "unit", "Unit")

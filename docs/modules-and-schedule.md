@@ -39,7 +39,7 @@ starts, finishes, or a decision changes it.
 | M3 | Patient Registration | 001 | **Approved** 2026-11-22 (D-01–D-13); T03 backend merged 2026-11-29 (upstream PR #16, main `545c07a`); T04 frontend merged 2026-11-29 (upstream PR #17, main `d0ebaf7`); T05 tests merged 2026-11-30 (upstream PR #19, main `3e244ff`); T06 review merged 2026-12-01 (upstream PR #20, main `f853ce6`); **Complete, tagged M3-v1.0.0 on `f853ce6`** | M3-v1.0.0 |
 | M4 | Appointments | 004 | Spec 004 **Approved** 2026-11-29 (D-09–D-15); merged 2026-11-29 (upstream PR #18, main `41bd18b`); T03 backend merged 2026-12-01 (upstream PR #21, main `91a0065`); T04 frontend merged 2026-12-02 (upstream PR #22, main `15a7dd5`); T05 tests merged 2026-12-02 (upstream PR #23, main `1086b34`); T06 review merged 2026-12-03 (upstream PR #25, main `d7c1c05`). **Complete — tagged M4-v1.0.0** 2026-12-03 on `d7c1c05` (PR #25 merge) | M4-v1.0.0 |
 | M5 | Encounters | 005 | Spec 005 **Approved** 2026-12-03 (E-09–E-15); merged 2026-12-03 (upstream PR #24, main `fb30b3c`); T03 backend merged 2026-12-03 (upstream PR #26, main `4b33d97`); T04 frontend merged 2026-12-04 (upstream PR #27, main `7ef9a53`); T05 tests merged 2026-12-05 (upstream PR #28, main `082c84a`); T06 review merged 2026-12-07 (upstream PR #30, main `84c6a80`). **Complete — tagged M5-v1.0.0** 2026-12-07 on `84c6a80` (PR #30 merge) | M5-v1.0.0 |
-| M6 | Laboratory | 007 | **Decided 2026-11-22: Laboratory** is the P1 supporting module; Spec 007 **Approved** 2026-12-07 (Q-001–Q-006 resolved as L-08–L-13); merged 2026-12-07 (upstream PR #29, main `ca0701e`). **M6 Laboratory unblocked.** T03 backend merged 2026-12-08 (upstream PR #31, main `bf46d84`); T04 frontend merged 2026-12-09 (upstream PR #32, main `20c181a`); T05 tests in progress (2026-12-10, branch `feat/m6-laboratory-tests`) | — |
+| M6 | Laboratory | 007 | **Decided 2026-11-22: Laboratory** is the P1 supporting module; Spec 007 **Approved** 2026-12-07 (Q-001–Q-006 resolved as L-08–L-13); merged 2026-12-07 (upstream PR #29, main `ca0701e`). **M6 Laboratory unblocked.** T03 backend merged 2026-12-08 (upstream PR #31, main `bf46d84`); T04 frontend merged 2026-12-09 (upstream PR #32, main `20c181a`); T05 tests merged 2026-12-10 (upstream PR #33, main `9fe0b3f`); T06 review in progress (2026-12-11, branch `feat/m6-laboratory-review`) | — |
 | M7 | Prescription | 006 | Spec draft, awaiting approval — own module (owner decision 2026-11-22) | — |
 | M8 | Billing | 008 | Spec draft, awaiting approval — own module (owner decision 2026-11-22) | — |
 | M9 | Online Payments | 010 | Spec draft, awaiting approval — own module (owner decision 2026-11-22) | — |
@@ -96,7 +96,8 @@ model + MRN; `M3-T03-B`: registration API + duplicate review).
 - **M6-T01** — Spec 007 approved 2026-12-07 (Q-001–Q-006 resolved as L-08–L-13). **Done**, merged 2026-12-07 (upstream PR #29, main `ca0701e`; all 4 CI checks green). **M6 Laboratory unblocked.**
 - **M6-T03** — Laboratory backend (laboratory app: LabRequest/LabResult/LabResultCorrection models + API, state machine, permissions per Spec 007, merge re-pointing). **Done**, merged 2026-12-08 (upstream PR #31, main `bf46d84`; all 4 CI checks green; backend 372 passed).
 - **M6-T04** — Laboratory frontend (lab queue + request detail, result entry, traceable corrections, role gates). **Done**, merged 2026-12-09 (upstream PR #32, main `20c181a`; all 4 CI checks green; frontend 256 passed).
-- **M6-T05** — Laboratory tests round (gap analysis vs Spec 007, lab E2E journey, permission/coverage probes, US2-4 vs L-01 panel evidence). **In progress 2026-12-10** (branch `feat/m6-laboratory-tests`).
+- **M6-T05** — Laboratory tests round (gap analysis vs Spec 007, lab E2E journey, permission/coverage probes, US2-4 vs L-01 panel evidence). **Done**, merged 2026-12-10 (upstream PR #33, main `9fe0b3f`; all 4 CI checks green; backend 399 passed, frontend 284 passed, E2E 7 passed).
+- **M6-T06** — Laboratory review / converge (Spec 007 verification, judgement calls T03 #1–#12 + T04 calls, US2-4 wording amended + new decision L-14, stale-docs fixes). **In progress 2026-12-11** (branch `feat/m6-laboratory-review`).
 
 ## Daily schedule
 
@@ -107,11 +108,11 @@ check-in reports the task worked on, what was finished, and the next task.
 |---|---|---|
 | 23–29 Nov 2026 | Specs 002 + 003 approved; M0-T03 scaffold unparked (23 Nov); M1-T03/T04/T05 merged (23–25 Nov); M2-T03 merged (26 Nov); M1-T06 review done + M1 tagged (27 Nov); M2-T04 merged (27 Nov); M2-T05 merged (28 Nov); M2-T06 review done + M2 tagged (28 Nov); M3-T03 backend merged (29 Nov); M3-T04 frontend merged (29 Nov); Spec 004 approved (29 Nov) | M1 tagged M1-v1.0.0; M2 tagged M2-v1.0.0, a day early |
 | 30 Nov–6 Dec | M3-T05 tests, M3-T06 review + **tag M3-v1.0.0**; M4 appointments begin; M4-T06 review + **tag M4-v1.0.0**; Spec 005 approved; M5-T03 backend merged; M5-T04 frontend merged (4 Dec); M5-T05 tests begin (5 Dec) | M3 tagged, M4 tagged, M5 underway |
-| 7–13 Dec | M5 Encounters (T05 tests merged 5 Dec; T06 review merged 7 Dec, **tag M5-v1.0.0** on `84c6a80`); Spec 007 (Laboratory) approved + merged 7 Dec (PR #29, main `ca0701e`); M6-T03 backend merged 8 Dec (PR #31, main `bf46d84`); M6-T04 frontend merged 9 Dec (PR #32, main `20c181a`); M6-T05 tests begin (10 Dec) | M5 tagged, M6 underway |
-| 14–20 Dec | M6 Laboratory (T03 backend merged; T04 frontend, T05 tests) | M6 underway |
-| 21 Dec–3 Jan | M6 Laboratory continues | M6 underway |
-| Jan 2027 | M6 Laboratory → **tag M6-v1.0.0**; M7 Prescription begins | Lab complete |
-| Feb 2027 | M6 Laboratory → **tag M6-v1.0.0**; M7 Prescription → **tag M7-v1.0.0** | Lab + prescription complete |
+| 7–13 Dec | M5 Encounters (T05 tests merged 5 Dec; T06 review merged 7 Dec, **tag M5-v1.0.0** on `84c6a80`); Spec 007 (Laboratory) approved + merged 7 Dec (PR #29, main `ca0701e`); M6-T03 backend merged 8 Dec (PR #31, main `bf46d84`); M6-T04 frontend merged 9 Dec (PR #32, main `20c181a`); M6-T05 tests merged 10 Dec (PR #33, main `9fe0b3f`); M6-T06 review begins 11 Dec | M5 tagged, M6 underway |
+| 14–20 Dec | M6 Laboratory (T03–T05 merged; T06 review + **tag M6-v1.0.0**); M7 Prescription begins (Spec 006 approval first) | M6 tagged |
+| 21 Dec–3 Jan | M7 Prescription continues | M7 underway |
+| Jan 2027 | M7 Prescription → **tag M7-v1.0.0**; M8 Billing begins | Prescription complete |
+| Feb 2027 | M8 Billing → **tag M8-v1.0.0**; M9 Online Payments → **tag M9-v1.0.0** | Billing + payments complete |
 | Mar 2027 | M8 Billing → **tag M8-v1.0.0**; M9 Online Payments → **tag M9-v1.0.0** | Billing + payments complete |
 | Apr 2027 | M10 Dashboard & Reports → **tag M10-v1.0.0**; M11 verification, security review, deployment, submission | Release candidate |
 

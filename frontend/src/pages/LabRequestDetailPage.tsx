@@ -61,7 +61,8 @@ import {
  *    refetch is needed.
  * 3. The result-entry form is shown for In-progress AND Completed
  *    requests (T03 judgement call #2: a Completed request may take
- *    a further panel result).
+ *    a further panel result). CONFIRMED in M6-T06: US2-4 was amended
+ *    so results are entered only from In-progress or Completed.
  * 4. `collected_at` is sent only when the Lab user enters one; the
  *    backend defaults it to now and refuses a future time (T03
  *    judgement call #10).

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-22
 
-**Status**: APPROVED 2026-12-07 (owner approved Q-001–Q-006 as proposed, recorded as L-08–L-13 below). **CHOSEN as module M6 on 2026-11-22 by the owner: Laboratory is the P1 supporting module** (Master Plan §17 Phase 6 pick). Prescription (Spec 006) and Billing (Spec 008) stay deferred candidates. This spec is now committed scope in the module plan, and the Open Questions below are resolved.
+**Status**: APPROVED 2026-12-07 (owner approved Q-001–Q-006 as proposed, recorded as L-08–L-13 below). Amended 2026-12-11 in the M6-T06 review: US2-4 reworded (results from In-progress **or** Completed) and new decision L-14 (requester must be the encounter's clinician) — owner approved both as proposed. **CHOSEN as module M6 on 2026-11-22 by the owner: Laboratory is the P1 supporting module** (Master Plan §17 Phase 6 pick). Prescription (Spec 006) and Billing (Spec 008) stay deferred candidates. This spec is now committed scope in the module plan, and the Open Questions below are resolved.
 
 **Input**: Master Plan v1.0 (22 November 2026, draft planning baseline),
 §4 P1 candidate laboratory requests and result entry, §5 Laboratory Staff
@@ -138,7 +138,15 @@ An invalid transition (e.g. Requested → Completed) is refused.
    (no separate approval step in v1, L-10).
 4. **Given** a request in Requested status, **When** Lab staff try to enter
    a result (skipping collection/processing), **Then** the action is
-   refused — results are entered only from In-progress status.
+   refused — results are entered only from In-progress or Completed
+   status. A Completed request gains another result row and stays
+   Completed (L-01: one request may have one or more results, e.g. a
+   panel); Requested / Collected / Received / Cancelled cannot take a
+   result. *(Amended 2026-12-11 in M6-T06: the pre-amendment wording
+   said "only from In-progress", which made a second panel result
+   impossible once the first result had completed the request. The
+   implementation already behaved this way — T03 judgement call #2,
+   proved end to end in M6-T05 — so the wording moved, not the code.)*
 5. **Given** a request in any status, **When** Lab staff try an invalid
    transition (e.g. Completed → In-progress, or Requested → Completed),
    **Then** the transition is refused with an understandable error.
@@ -330,7 +338,7 @@ cannot.
 |---|---|---|---|---|---|
 | Admin | No | No | No | No | No — no automatic entitlement to clinical content (Master Plan §5) |
 | Receptionist / Registration | No | No | No | No | No |
-| Doctor / Clinician | Yes — on a finalised encounter, as requester | No | No | Yes — own requests, before completion | Yes — requests they made and their results |
+| Doctor / Clinician | Yes — on a finalised encounter they authored (L-14), as requester | No | No | Yes — own requests, before completion | Yes — requests they made and their results |
 | Nurse | No in this spec | No | No | No | No in this spec — granted only as the nursing spec (M07) allows |
 | Lab Technician | No | Yes — status changes and result entry | No — no separate approval step in v1 (L-10) | Yes — before completion, with reason | Yes — the lab queue, with minimum patient identifiers (MRN, name) only |
 | Pharmacist | No | No | No | No | No |
@@ -459,6 +467,20 @@ Spec 005's E-01…E-08, or Spec 006's P-01…P-05.
     example how long a request may sit in each state) would be
     speculative. Turnaround expectations can be added once the lab
     workflow has run and real timings are known.
+14. **L-14 (M6-T06, owner decision 2026-12-11) — Only the encounter's
+    clinician may create a lab request on that encounter.** Rationale:
+    Spec 005 E-12 says a Doctor sees only their own encounters, so
+    ordering on another Doctor's finalised encounter contradicts the
+    encounter ownership rule; the frontend picker can only ever show a
+    Doctor's own finalised encounters (the encounters list is scoped
+    to the signed-in clinician), and the backend enforces the same
+    boundary so it cannot be bypassed by calling the API directly.
+    Creating on another Doctor's encounter is refused with 403, and
+    the error names no other Doctor and no encounter details
+    (FR-023). The requesting Doctor is the encounter's clinician;
+    cover / follow-up ordering by another Doctor is not granted in
+    v1 — if the hospital needs it, it is a new decision, not a
+    silent exception.
 
 ## Open Questions
 

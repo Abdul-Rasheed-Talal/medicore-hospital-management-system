@@ -415,8 +415,9 @@ def test_result_entry_requires_value_unit_and_range():
 
 @pytest.mark.django_db
 def test_result_entry_refused_from_requested():
-    """US2-4: results are entered only from In-progress — skipping
-    collection/processing is refused."""
+    """US2-4 (as amended in M6-T06): results are entered only from
+    In-progress or Completed — skipping collection/processing is
+    refused."""
     setup = _setup()
     doctor = _doctor_client(setup)
     lab = lab_client()
@@ -572,9 +573,10 @@ def test_panel_second_result_on_completed_request():
     """L-01 / judgement call #2: one request may have one or more
     results (a panel). The first result completes the request; a
     further result may still be entered on the Completed request and
-    the request stays Completed. US2-4's "only from In-progress" is
-    read as the skipping-states rule — without this, a panel could
-    never be entered after the first result completed the request."""
+    the request stays Completed. US2-4 (as amended in M6-T06) allows
+    result entry from In-progress or Completed — without this, a
+    panel could never be entered after the first result completed
+    the request."""
     setup = _setup()
     lab = lab_client()
     req, first = _completed_request(setup, lab=lab)
