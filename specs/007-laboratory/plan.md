@@ -4,10 +4,13 @@
 
 **Input**: Feature specification from `./spec.md`
 
-**Status**: Draft — spec not yet approved by the owner. **P1 CANDIDATE —
-pending the owner's priority call.** Do not implement until the owner
-explicitly includes this feature (Master Plan §4.2 P1 Candidate, §17 Phase
-6 — choose lab OR billing OR prescription, not all in parallel).
+**Status**: APPROVED 2026-12-07 by the owner (Q-001–Q-006 resolved as
+L-08–L-13); amended 2026-12-11 in the M6-T06 review (US2-4 reworded;
+new decision L-14). Implemented as module M6: T03 backend merged
+2026-12-08 (upstream PR #31), T04 frontend merged 2026-12-09
+(upstream PR #32), T05 tests merged 2026-12-10 (upstream PR #33),
+T06 review 2026-12-11. This plan is the historical implementation
+plan for that work; the spec is authoritative where they differ.
 
 ## Summary
 
@@ -24,8 +27,8 @@ Technical approach: modular monolith — React + TypeScript + Vite + Tailwind
 + shadcn/ui frontend, Django + DRF + PostgreSQL backend, `laboratory`
 Django app, REST API under `/api/lab-requests/` and `/api/lab-results/`,
 status transitions enforced by a database constraint plus service-layer
-rules, audit events for status changes, result entry, approval, and
-correction. Stack is ACCEPTED (ADR-001, owner approval 2026-11-22); session
+rules, audit events for status changes, result entry, and correction
+(no approval step in v1, L-10). Stack is ACCEPTED (ADR-001, owner approval 2026-11-22); session
 auth is the decided auth strategy (Spec 001 D-09).
 
 ## Technical Context
@@ -55,7 +58,7 @@ ADR-001; verify against the lab machines at scaffold)
 
 | Principle | Check for this feature |
 |---|---|
-| I. Requirements-first | Spec is a draft and a P1 candidate; implementation waits for owner approval and the priority call. PASS when approved. |
+| I. Requirements-first | Spec approved 2026-12-07; implemented as M6 (T03–T05 merged, T06 review 2026-12-11). PASS. |
 | II. Modular architecture | `laboratory` Django app, separate frontend pages/components, business rules in services — not duplicated in views/serializers. PASS by design. |
 | III. Security/privacy by design | Auth required; RBAC backend-enforced; least privilege (Lab staff request-scoped, minimum identifiers; Doctor cannot enter results; no Receptionist/Billing access); synthetic data only. PASS by design. |
 | IV. Data integrity | PostgreSQL, status constraint, transactions for status change + audit, migrations version-controlled, no hard delete, correction history append-only. PASS by design. |
@@ -70,7 +73,7 @@ ADR-001; verify against the lab machines at scaffold)
 
 ```text
 specs/007-laboratory/
-├── spec.md              # Feature specification (draft 2026-11-22, P1 CANDIDATE)
+├── spec.md              # Feature specification (approved 2026-12-07; amended 2026-12-11 in M6-T06)
 ├── plan.md              # This file
 └── tasks.md             # Phase 2 output (NOT created yet)
 ```
@@ -87,7 +90,7 @@ backend/
 │   ├── laboratory/      # Lab requests, results, corrections
 │   │   ├── models.py
 │   │   ├── serializers.py
-│   │   ├── services.py  # Request, advance status, enter result, approve, correct
+│   │   ├── services.py  # Request, advance status, enter result, correct
 │   │   ├── views.py     # DRF viewsets, permission-checked
 │   │   ├── urls.py
 │   │   └── tests/
@@ -126,7 +129,8 @@ check constraint; no delete; one test per request (L-01).
 reference_range (Text, required); author (FK → User, Lab staff, required);
 entered_at (DateTime); approved_by (FK → User, nullable); approved_at
 (DateTime, nullable); approval_status (Enum: Pending / Approved /
-Not required — see Q-003). One request may have one or more results
+Not required — see L-10: always Not required in v1, the fields stay
+unused). One request may have one or more results
 (Master Plan §11.2).
 
 **LabResultCorrection**: id (UUID PK); result (FK → LabResult); field;
@@ -135,7 +139,7 @@ required). Append-only; history is never overwritten.
 
 **AuditEvent** (shared, from the `audit` app): actor, action (e.g.
 `lab.request_create`, `lab.status_change`, `lab.result_entry`,
-`lab.result_approve`, `lab.result_correct`, `lab.request_cancel`),
+`lab.result_correct`, `lab.request_cancel`),
 target_type / target_id (LabRequest / LabResult, the record id), timestamp,
 outcome, metadata (limited, non-sensitive context only).
 
@@ -154,15 +158,16 @@ result values.
 | `GET /api/lab-requests/{id}/` | Request detail with specimen details, results, and correction history. |
 | `POST /api/lab-requests/{id}/advance/` | Advance status to the next permitted state (Lab staff only; specimen details required at Collected). |
 | `POST /api/lab-requests/{id}/cancel/` | Cancel a request before completion (requesting Doctor or Lab staff; reason required). Refused once Completed. |
-| `POST /api/lab-requests/{id}/results/` | Enter a result (Lab staff only; from In-progress status; value, unit, reference range required). Completes the request subject to the approval rule (Q-003). |
+| `POST /api/lab-requests/{id}/results/` | Enter a result (Lab staff only; from In-progress or Completed status — a further result on a Completed request adds a panel row and the request stays Completed, L-01 / US2-4 as amended in M6-T06; value, unit, reference range required). No approval step in v1 (L-10). |
 | `GET /api/lab-results/{id}/` | Result detail with author and timestamps. |
-| `POST /api/lab-results/{id}/approve/` | Approve a result (Lab staff, where approval applies; see Q-003). |
 | `POST /api/lab-results/{id}/corrections/` | Record a correction to a completed result (Lab staff; reason required). |
 | `GET /api/lab-results/{id}/corrections/` | Correction history (authorised viewers). |
 
 All endpoints require authentication; all mutations require the role in the
 spec's permissions table; validation errors return structured field-level
 errors. No endpoint returns a patient's CNIC / B-Form number to Lab staff.
+There is no `approve/` endpoint in v1 (L-10) — the draft plan listed one;
+it was removed in the M6-T06 review.
 
 ## Security approach
 
@@ -178,7 +183,7 @@ errors. No endpoint returns a patient's CNIC / B-Form number to Lab staff.
   visible in full only to Receptionist/Admin, masked otherwise, never
   searchable (Spec 001 D-06, D-12).
 - Audit events for request creation, status changes, result entry,
-  approval, correction, and cancellation.
+  correction, and cancellation (no approval step in v1, L-10).
 - Rate-limit login; throttle lab endpoints against abuse.
 
 ## Test strategy
@@ -208,23 +213,19 @@ Tests are written first (Constitution Principle V) and must fail before implemen
 
 ## Risks for this feature
 
-- **Candidate status (priority call not made)** — the feature may never be
-  implemented if the owner picks prescription or billing instead (Master
-  Plan §17 Phase 6). Mitigation: no implementation work starts until the
-  owner explicitly includes it.
+- **Candidate status (priority call not made)** — RESOLVED: the owner
+  chose Laboratory as the P1 supporting module on 2026-11-22 and
+  approved Spec 007 on 2026-12-07; implemented as M6.
 - **Test catalog undefined (Q-001)** — free-text test names risk requests
   for tests the lab does not perform. Mitigation: accepted for v1; handled
   by cancellation with a reason. A catalog is a later spec decision owned
   by hospital setup (M02), not invented here.
-- **Approval rule undefined (Q-003)** — whether approval is mandatory and
-  who approves. Mitigation: approval fields exist in the data model; the
-  default until decided is that result entry completes the request without
-  a separate approval step.
-- **Reference-range source undefined (Q-002)** — ranges vary by age/sex.
-  Mitigation: entered per result in v1; do not guess a range table.
-- **Auth/RBAC (M01), patients (001), encounters (005) not built yet** — this
-  feature cannot be demonstrated without them. Mitigation: build in
-  dependency order (M01 → 001 → 005 → 007).
+- **Approval rule undefined (Q-003)** — RESOLVED as L-10: no separate
+  approval step in v1; result entry completes the request. The
+  approval fields exist in the data model and stay unused.
+- **Reference-range source undefined (Q-002)** — RESOLVED as L-09:
+  entered per result by Lab staff in v1; do not guess a range table.
+- **Auth/RBAC (M01), patients (001), encounters (005) not built yet** — RESOLVED: all three were built and merged before M6 (M1, M3, M5 complete and tagged).
 - **Scope creep into interpretation or analyzer integration** — explicitly
   out of scope (Master Plan §4.3). Mitigation: the spec's out-of-scope list
   is enforced at review.

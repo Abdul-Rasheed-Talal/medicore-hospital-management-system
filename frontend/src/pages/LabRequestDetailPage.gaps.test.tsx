@@ -322,7 +322,11 @@ describe('LabRequestDetailPage gaps — error paths (US2-5, US2-6, FR-015c)', ()
     await user.selectOptions(screen.getByLabelText('What to correct'), 'unit')
     const valueInput = screen.getByLabelText('Corrected value')
     // Prefill switches with the field: the unit, not the value.
-    expect(valueInput).toHaveValue('10^9/L')
+    // Wait for it — the prefill is effect-derived state (same
+    // flake shape as the specimen-type prefill, M6-T06).
+    await waitFor(() =>
+      expect(valueInput).toHaveValue('10^9/L'),
+    )
     await user.clear(valueInput)
     await user.type(valueInput, '10^3/uL')
     await user.type(
@@ -348,7 +352,17 @@ describe('LabRequestDetailPage gaps — advance form (T04 #1, #4)', () => {
     await waitFor(() =>
       expect(screen.getByText('Complete blood count')).toBeInTheDocument(),
     )
-    expect(screen.getByLabelText('Specimen type')).toHaveValue('Venous blood')
+    // The prefill is effect-derived state (judgement call #1): the
+    // request text appearing does not prove the effect has run yet,
+    // so wait for the prefilled value instead of asserting it
+    // synchronously — asserting here flaked in full-suite runs
+    // (M6-T06: failed 4 of 5 runs before this fix, passed alone
+    // every time).
+    await waitFor(() =>
+      expect(screen.getByLabelText('Specimen type')).toHaveValue(
+        'Venous blood',
+      ),
+    )
   })
 
   it('sends an entered collected_at with the advance', async () => {

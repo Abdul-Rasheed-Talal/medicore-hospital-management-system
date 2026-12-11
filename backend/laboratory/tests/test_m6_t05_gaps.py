@@ -115,15 +115,15 @@ def _request_at(setup, lab, doctor, status):
     return req
 
 
-# --- US2-4: result entry only from In-progress (panel reading aside) --------
+# --- US2-4 (as amended in M6-T06): result entry from In-progress or Completed ---
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("status", ["Collected", "Received", "Cancelled"])
 def test_result_entry_refused_from_collected_received_cancelled(status):
-    """US2-4 / FR-021: results are entered only from In-progress —
-    T03 probed Requested only. Collected, Received, and Cancelled
-    are refused too, and no result row is created."""
+    """US2-4 / FR-021: results are entered only from In-progress or
+    Completed — T03 probed Requested only. Collected, Received, and
+    Cancelled are refused too, and no result row is created."""
     setup = _setup()
     doctor = _doctor_client(setup)
     lab = lab_client()

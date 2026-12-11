@@ -594,9 +594,9 @@ and exact fields are decided by the organization/billing specs.
   form only for national_id changes. Verified by
   `test_duplicate_candidate_snapshot_stores_no_plaintext_national_id`
   and the correction tests in `backend/patients/tests/`.
-- **OQ-7 — Lab test catalogue.** Whether lab tests come from a managed
-  catalogue entity or free text is not decided; the laboratory spec must
-  decide. The model uses `test_name` text until then.
+- **OQ-7 — Lab test catalogue.** RESOLVED (Spec 007 L-08, approved
+  2026-12-07): the test name is free text in v1; there is no
+  admin-managed test catalog yet. The model uses `test_name` text.
 - **OQ-8 — Visit-type / service-category value lists.** The approved
   reference lists for `visit_type`, service categories, and payment methods
   are not decided; the organization spec (with appointments/billing input)
