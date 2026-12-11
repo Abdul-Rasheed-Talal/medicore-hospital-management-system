@@ -51,17 +51,18 @@ the backend denies it).
 | Appointments | Yes | Yes | Yes (own) | — | — | — | — | Yes (own dept) | — |
 | Encounters | Yes | — | Yes (own) | —* | — | — | — | — | — |
 | Laboratory queue | Yes | — | Yes (own requests) | — | Yes | — | — | — | — |
-| Prescriptions [P1] | Yes | — | Yes (own) | — | — | Yes* | — | — | — |
+| Prescriptions [P1] | — | — | Yes (own only, P-12) | — | — | — (P-09) | — | — | — |
 | Billing | Yes | — | — | — | — | — | Yes | — | — |
 | Reports | Yes | Yes (appt) | Yes* | — | Yes (lab) | — | Yes | Yes (own dept) | Yes |
 | Administration | Yes | — | — | — | — | — | — | — | — |
 | Audit log | Yes | — | — | — | — | — | — | — | Yes |
 
 \* Marked cells depend on a feature spec that does not exist yet: Nurse and
-Pharmacist dashboard/encounter/prescription access, and the Doctor's
-report scope, are decided by the encounters, prescriptions, and reporting
-specs. Nurse / Lab / Pharmacist / Billing have **no patient-search access
-in v1** (Spec 001) — their own specs grant the access their workflows need.
+Pharmacist dashboard/encounter access, and the Doctor's report scope, are
+decided by the encounters and reporting specs. Prescription access is
+decided by Spec 006 (approved 2026-12-11): Doctor own-only (P-12), no
+Admin or Pharmacist access in v1 (P-09). Nurse / Lab / Pharmacist /
+Billing have **no patient-search access in v1** (Spec 001) — their own specs grant the access their workflows need.
 The Auditor/Supervisor role is read-only throughout.
 
 ## 3. Screen list
@@ -262,10 +263,13 @@ explicitly required (Master Plan §5).
 - **OQ-2 — Walk-in encounters.** Whether walk-in encounters (no prior
   appointment) are allowed is undecided (api-contract.md OQ-7). If allowed,
   the entry point needs a defined screen (from S-06 or S-02).
-- **OQ-3 — Nurse and Pharmacist screens.** Their workflows (observations
-  M07, prescriptions/dispensing M06/M12) have no approved spec; their
-  navigation and screens cannot be designed until those specs exist. The
-  map in §2 marks them accordingly rather than inventing them.
+- **OQ-3 — Nurse and Pharmacist screens.** Prescriptions are decided by
+  Spec 006 (approved 2026-12-11: no Nurse or Pharmacist prescription
+  access in v1, P-09). Their remaining workflows (nursing observations —
+  P2/future, no module in the current plan; dispensing M12) have no
+  approved spec; their navigation and screens cannot be designed until
+  those specs exist. The map in §2 marks them accordingly rather than
+  inventing them.
 - **OQ-4 — Unsaved work on session expiry.** What happens to a half-filled
   form when the session expires (draft saved? data lost with a warning?) is
   not decided.
