@@ -338,19 +338,26 @@ No delete endpoint for encounters; a finalised encounter is never hard-deleted (
 
 OQ-7 (walk-in encounters) RESOLVED 2026-12-03 (M5-T01): walk-in recording by the Receptionist IS the approval in v1; the Doctor accepts by starting the encounter (`walk_in: true`, no appointment). There is no separate walk-in approval record in v1.
 
-## 10. `/api/prescriptions/` — Prescriptions **[M7]** (Spec 006, draft)
+## 10. `/api/prescriptions/` — Prescriptions **[M7]** (Spec 006, approved 2026-12-11)
+
+A Doctor sees only their own prescriptions (P-12); only the prescriber
+edits, finalises, or cancels (P-07). **Admin has NO prescription access
+in v1**, and neither do Receptionist / Nurse / Lab Technician /
+Pharmacist (P-09) / Billing. One record is exactly one medication
+(P-11); medication fields are free text, no catalog in v1 (P-06).
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `GET /api/prescriptions/` | Doctor (own/authorised), Admin | `?encounter=&patient=&status=&page=` | Paginated prescription list. |
-| `POST /api/prescriptions/` | Doctor | `{ encounter, medication_name, strength, dosage, route, frequency, duration, instructions }` | `201` Prescription object (status Draft). |
-| `GET /api/prescriptions/{id}/` | Doctor (authorised), Admin | — | `200` Prescription object. |
-| `PATCH /api/prescriptions/{id}/` | Doctor (author, while Draft) | Partial fields | `200` Prescription object. |
-| `POST /api/prescriptions/{id}/finalize/` | Doctor (author) | — | `200` Prescription object (Finalised). |
-| `POST /api/prescriptions/{id}/cancel/` | Doctor (author), Admin | `{ "reason": "..." }` | `200` Prescription object (Cancelled). |
+| `GET /api/prescriptions/` | Doctor (own only) | `?encounter=&patient=&status=&page=` | Paginated prescription list. |
+| `POST /api/prescriptions/` | Doctor | `{ encounter, medication_name, strength, dosage, route, frequency, duration, instructions? }` | `201` Prescription object (status Draft). Encounter must be Finalized; the six structured fields are required, instructions optional (P-01). |
+| `GET /api/prescriptions/{id}/` | Doctor (prescriber only) | — | `200` Prescription object. Another Doctor's prescription is denied (P-12). |
+| `PATCH /api/prescriptions/{id}/` | Doctor (prescriber, while Draft) | Partial fields | `200` Prescription object. |
+| `POST /api/prescriptions/{id}/finalize/` | Doctor (prescriber) | — | `200` Prescription object (Finalised). |
+| `POST /api/prescriptions/{id}/cancel/` | Doctor (prescriber only — no other Doctor, no Admin) | `{ "reason": "..." }` | `200` Prescription object (Cancelled). |
 
-No dosing recommendations, no automated treatment advice — the API records
-what a clinician entered, nothing more.
+No dosing recommendations, no automated treatment advice, and no safety
+checking (interaction / allergy / duplicate, P-08) or print step
+(P-10) — the API records what a clinician entered, nothing more.
 
 ## 11. `/api/lab-requests/` and `/api/lab-results/` — Laboratory **[M6]** (Spec 007, approved 2026-12-07)
 

@@ -80,8 +80,8 @@ current approval state.
 | `patients` | Patient identity, demographics, search, duplicate review, correction history, status, patient summary | `accounts`, `audit` | P0 — Spec 001 approved (M03) |
 | `appointments` | Schedules/slots, appointment create/reschedule/cancel, status transitions, conflict rules, daily schedules | `patients`, `organization`, `audit` | P0 — spec not yet written (M04) |
 | `encounters` | Visit/encounter records, notes, diagnoses, draft → finalised lifecycle, corrections | `patients`, `appointments`, `organization`, `audit` | P0 — spec not yet written (M05) |
-| `prescriptions` | Medication order records linked to encounters, draft/finalised/cancelled states | `encounters`, `audit` | **M7** — own module (owner decision 2026-11-22); spec draft, awaiting approval |
-| `laboratory` | Lab requests, specimen/status workflow, results, corrections — no approval step in v1 (L-10) | `patients`, `encounters`, `audit` | **M6** — Spec 007 approved 2026-12-07; implemented (T03 backend, T04 frontend, T05 tests merged); M6-T06 review in progress |
+| `prescriptions` | Medication order records linked to encounters, draft/finalised/cancelled states — one medication per record (P-11), free-text fields, no catalog (P-06), no safety checking (P-08) | `encounters`, `audit` | **M7** — own module (owner decision 2026-11-22); Spec 006 approved 2026-12-11 (P-06–P-12) |
+| `laboratory` | Lab requests, specimen/status workflow, results, corrections — no approval step in v1 (L-10) | `patients`, `encounters`, `audit` | **M6** — Spec 007 approved 2026-12-07; complete, tagged M6-v1.0.0 on `3e5012b` (2026-12-11) |
 | `billing` | Invoices, invoice lines, payments, receipts, balances, void/refund (audited) | `patients`, `encounters`, `organization`, `audit` | **M8** — own module (owner decision 2026-11-22); spec draft, awaiting approval; financial rules need discovery |
 | `payments` | Online payment attempts, gateway integration, webhook handling, reconciliation into `billing` Payment records | `billing`, `audit` | **M9** — own module (owner decision 2026-11-22); Spec 010 draft, awaiting approval; gateway choice is the blocking open question |
 | `audit` | Audit events (actor, action, target, timestamp, outcome, limited non-sensitive metadata) | `accounts` (actor) | P0 — shared, lands with M01 |
@@ -99,8 +99,10 @@ Dependency rules:
 - `reporting` is read-only: it never writes business records and never
   bypasses permission checks.
 - Out of scope in v1 (P2 / future, Master Plan §4.2): nursing observations
-  (M07), inpatient/bed management (M11), pharmacy/inventory (M12),
-  notifications/patient portal (M13). No app is created for these.
+  (Master Plan M07 — not module M7, which is Prescription),
+  inpatient/bed management, pharmacy/inventory (M12),
+  notifications/patient portal. No app is created for these; there is
+  no nursing module in the current module plan.
 
 ### 3.1 Frontend module boundaries (mirrors the backend)
 
@@ -321,10 +323,11 @@ Full guide: `docs/deployment-guide.md`. Shape in brief:
   acceptance, and open decisions. They must be supplied or formally deferred
   before release planning (Phase 8). This architecture plan does not invent
   their content.
-- Modules M6 Laboratory, M7 Prescription, M8 Billing, M9 Online Payments and
+- Modules M6 Laboratory (complete, tagged M6-v1.0.0), M7 Prescription
+  (Spec 006 approved 2026-12-11), M8 Billing, M9 Online Payments and
   M10 Reporting are committed scope in the module plan (owner decisions
-  2026-11-22) — each still needs its own approved spec before implementation
-  (Master Plan §4.4).
+  2026-11-22) — M8–M10 still need their own approved specs before
+  implementation (Master Plan §4.4).
 - P2/future modules (nursing observations, inpatient/beds, pharmacy/
   inventory, portal/notifications) are out of scope unless explicitly
   approved.

@@ -338,26 +338,36 @@ Append-only (FR-012d): corrections are never overwritten, and a finalised
 encounter changes only through these rows. History is shown in
 chronological order.
 
-### 3.11 Prescription (`prescriptions`) — M7
+### 3.11 Prescription (`prescriptions`) — M7 (Spec 006, approved 2026-12-11)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
-| encounter | FK → Encounter | Yes | |
-| prescriber | FK → User (Doctor) | Yes | |
-| medication_name | varchar(255) | Yes | |
-| strength | varchar(100), nullable | No | e.g. "500 mg" |
+| encounter | FK → Encounter | Yes | Must be Finalized at creation (P-02); no standalone prescriptions |
+| patient | FK → Patient | Yes | Via the encounter; must always agree with the encounter's patient |
+| prescriber | FK → User (Doctor) | Yes | The authoring Doctor; only the prescriber edits/finalises/cancels (P-04, P-07) and sees the record (P-12) |
+| medication_name | varchar(255) | Yes | Free text in v1; no medication catalog (P-06). One record is exactly one medication (P-11) |
+| strength | varchar(100) | Yes | e.g. "500 mg" (required, P-01) |
 | dosage | varchar(100) | Yes | Structured where possible; avoid ambiguous free-text-only prescriptions |
-| route | varchar(50), nullable | No | e.g. Oral, IV — value list decided by the prescriptions spec |
+| route | varchar(50) | Yes | e.g. Oral, IV — free text in v1, no coded value list (P-06; required, P-01) |
 | frequency | varchar(100) | Yes | e.g. "twice daily" |
-| duration | varchar(100), nullable | No | e.g. "7 days" |
+| duration | varchar(100) | Yes | e.g. "7 days" (required, P-01) |
 | instructions | text, optional | No | |
-| status | enum: Draft / Finalised / Cancelled | — | Default Draft |
+| status | enum: Draft / Finalised / Cancelled | — | Default Draft; Cancelled is terminal |
 | created_by | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
+| finalised_by | FK → User, nullable | No | The prescriber |
+| finalised_at | datetime, nullable | No | |
+| cancelled_by | FK → User, nullable | No | The prescriber only (P-07) |
+| cancelled_at | datetime, nullable | No | |
+| cancellation_reason | text | No | Required when cancelling |
 
-Rules: no treatment recommendations or automated dosing decisions (Master
-Plan M06). No pharmacy dispensing/stock logic — that is M12, out of scope.
+Rules: no treatment recommendations, automated dosing decisions, or
+safety checking (interaction / allergy / duplicate) (Master Plan M06,
+P-08). No print step in v1 (P-10). No pharmacy dispensing/stock logic
+and no Pharmacist access in v1 — dispensing is M12, out of scope (P-09).
+A finalised prescription is never edited in place: cancel with a reason
+and reissue (P-03). Never hard-deleted.
 
 ### 3.12 LabRequest (`laboratory`) — M6 (Spec 007, approved 2026-12-07)
 
