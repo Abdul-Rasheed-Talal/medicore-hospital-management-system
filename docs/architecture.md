@@ -80,7 +80,7 @@ current approval state.
 | `patients` | Patient identity, demographics, search, duplicate review, correction history, status, patient summary | `accounts`, `audit` | P0 — Spec 001 approved (M03) |
 | `appointments` | Schedules/slots, appointment create/reschedule/cancel, status transitions, conflict rules, daily schedules | `patients`, `organization`, `audit` | P0 — spec not yet written (M04) |
 | `encounters` | Visit/encounter records, notes, diagnoses, draft → finalised lifecycle, corrections | `patients`, `appointments`, `organization`, `audit` | P0 — spec not yet written (M05) |
-| `prescriptions` | Medication order records linked to encounters, draft/finalised/cancelled states — one medication per record (P-11), free-text fields, no catalog (P-06), no safety checking (P-08) | `encounters`, `audit` | **M7** — own module (owner decision 2026-11-22); Spec 006 approved 2026-12-11 (P-06–P-12) |
+| `prescriptions` | Medication order records linked to encounters, draft/finalised/cancelled states — one medication per record (P-11), free-text fields, no catalog (P-06), no safety checking (P-08), creation only on the prescriber's own finalised encounter (P-13) | `patients`, `encounters`, `audit` | **M7** — own module (owner decision 2026-11-22); Spec 006 approved 2026-12-11 (P-06–P-12), P-13 added 2026-12-12; T02 plan converged, T03 backend next |
 | `laboratory` | Lab requests, specimen/status workflow, results, corrections — no approval step in v1 (L-10) | `patients`, `encounters`, `audit` | **M6** — Spec 007 approved 2026-12-07; complete, tagged M6-v1.0.0 on `3e5012b` (2026-12-11) |
 | `billing` | Invoices, invoice lines, payments, receipts, balances, void/refund (audited) | `patients`, `encounters`, `organization`, `audit` | **M8** — own module (owner decision 2026-11-22); spec draft, awaiting approval; financial rules need discovery |
 | `payments` | Online payment attempts, gateway integration, webhook handling, reconciliation into `billing` Payment records | `billing`, `audit` | **M9** — own module (owner decision 2026-11-22); Spec 010 draft, awaiting approval; gateway choice is the blocking open question |
@@ -106,13 +106,15 @@ Dependency rules:
 
 ### 3.1 Frontend module boundaries (mirrors the backend)
 
-`frontend/src/` is organised by feature area, mirroring the backend apps:
-`features/auth/`, `features/patients/`, `features/appointments/`,
-`features/encounters/`, `features/lab/`, `features/billing/`,
-`features/admin/`, `features/reports/`, plus shared `components/`,
-`services/` (API client), `lib/` (auth/session helpers). Feature areas are
-added only when their backend scope is approved. Shared UI primitives come
-from shadcn/ui; no feature duplicates a shared component.
+`frontend/src/` uses the implemented flat layout: typed API clients and
+role gates in `lib/` (for example `lib/laboratory.ts`; M7 adds
+`lib/prescriptions.ts`), route pages in `pages/` (for example
+`LabRequestsPage.tsx` and `LabRequestDetailPage.tsx`; M7 adds
+`PrescriptionsPage.tsx` and `PrescriptionDetailPage.tsx`), shared shell
+and primitives in `components/` and `components/ui/`, auth state in
+`context/`, and Playwright journeys in `frontend/e2e/`. Feature files are
+added only when their backend scope is approved. Shared UI primitives
+come from shadcn/ui; no feature duplicates a shared component.
 
 ## 4. API approach
 
@@ -196,10 +198,10 @@ Full contract: `docs/api-contract.md`. Summary of the approach:
 - Audited categories (Master Plan §12.4): authentication (sign-in/out,
   failures, disable, password reset), access control (role/permission
   changes), patient records (create, correction, status change, merge
-  decision), clinical records (encounter create/finalise/correct, diagnosis
-  or prescription change), laboratory (status change, result entry,
-  approval/correction), financial (invoice issue/void, payment, refund/
-  correction).
+  decision), clinical records (encounter create/finalise/correct,
+  prescription create/finalise/cancel/re-pointed), laboratory (status
+  change, result entry, correction — no approval step in v1, L-10),
+  financial (invoice issue/void, payment, refund/correction).
 - Audit records never contain passwords, tokens, or full clinical content.
 
 ## 6. Data flow — core workflows
@@ -324,8 +326,8 @@ Full guide: `docs/deployment-guide.md`. Shape in brief:
   before release planning (Phase 8). This architecture plan does not invent
   their content.
 - Modules M6 Laboratory (complete, tagged M6-v1.0.0), M7 Prescription
-  (Spec 006 approved 2026-12-11), M8 Billing, M9 Online Payments and
-  M10 Reporting are committed scope in the module plan (owner decisions
+  (Spec 006 approved 2026-12-11, P-13 added 2026-12-12), M8 Billing,
+  M9 Online Payments and M10 Reporting are committed scope in the module plan (owner decisions
   2026-11-22) — M8–M10 still need their own approved specs before
   implementation (Master Plan §4.4).
 - P2/future modules (nursing observations, inpatient/beds, pharmacy/

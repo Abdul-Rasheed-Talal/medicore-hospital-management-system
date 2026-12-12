@@ -5,8 +5,9 @@
 **Created**: 2026-11-22
 
 **Status**: APPROVED 2026-12-11 (owner approved Q-001–Q-006 as proposed,
-recorded as P-06–P-11 below, plus P-12 on Doctor view scope). **Committed
-module M7.** The owner decided on 2026-11-22 that Prescription, Billing and
+recorded as P-06–P-11 below, plus P-12 on Doctor view scope); amended
+2026-12-12 in the M7-T02 plan round with P-13 (creation ownership).
+**Committed module M7.** The owner decided on 2026-11-22 that Prescription, Billing and
 Online Payments are each their own separate module because they are
 important, and must not be lumped together or deferred as a group.
 Prescription is therefore committed scope in the module plan (M7), not a
@@ -113,7 +114,12 @@ exist for this to be demonstrated (encounters are a prerequisite).
    with no encounter (a standalone prescription),
    **Then** the system refuses — every prescription MUST link to an
    encounter and a prescriber (FR-013).
-5. **Given** a signed-in Receptionist, **When** they try to create a
+5. **Given** a signed-in Doctor and another Doctor's finalised
+   encounter, **When** they try to create a prescription on it,
+   **Then** the system refuses with 403 and leaks neither the other
+   Doctor's identity nor any encounter details — a Doctor may create a
+   prescription only on their own finalised encounter (P-13).
+6. **Given** a signed-in Receptionist, **When** they try to create a
    prescription, **Then** the action is denied by the backend with a
    permission error, not just hidden in the UI.
 
@@ -202,9 +208,11 @@ statuses, prescribers, and timestamps.
   Existing prescriptions stay linked to the surviving MRN (merge) or
   remain readable as history (archive); no prescription is deleted because
   the patient status changed.
-- What happens when a Doctor tries to finalise a prescription whose
-  encounter belongs to another Doctor? The action is denied — only the
-  prescriber finalises or cancels their own prescription.
+- What happens when a Doctor tries to create a prescription on another
+  Doctor's finalised encounter, or to finalise a prescription whose
+  encounter belongs to another Doctor? Both actions are denied —
+  creation is only on the Doctor's own finalised encounter (P-13), and
+  only the prescriber finalises or cancels their own prescription.
 - What happens when the same medication is prescribed twice for one
   encounter? The system allows it (two separate prescription records, e.g.
   different durations) and does not block or warn — duplicate-medication
@@ -226,7 +234,10 @@ statuses, prescribers, and timestamps.
   create and finalize prescription records linked to an encounter (Master
   Plan §8 FR-013, §6 M06). Every prescription MUST link to exactly one
   encounter and one prescriber; a prescription with no encounter MUST be
-  refused.
+  refused. A Doctor MUST create a prescription only on their own
+  finalised encounter; creating one on another Doctor's finalised
+  encounter MUST be refused with 403 and MUST NOT leak the other
+  Doctor's identity or encounter details (P-13).
 - **FR-013a**: A prescription MUST carry structured medication fields:
   medication name, strength, dosage, route, frequency, duration, and
   instructions (Master Plan §6 M06). Name, strength, dosage, route,
@@ -254,7 +265,8 @@ statuses, prescribers, and timestamps.
   outcome) (Master Plan §8 FR-020, §12.4).
 - **FR-021**: The system MUST validate input and enforce business rules on
   the backend before saving (Master Plan §8 FR-021): required structured
-  fields present; encounter finalised; prescriber is the authoring Doctor.
+  fields present; encounter finalised; prescriber is the authoring Doctor
+  and is also the encounter's clinician (P-13).
 - **FR-022**: The system MUST preserve prescription history and MUST NOT
   hard-delete prescriptions. Cancellation is a status change with a
   recorded reason, never a deletion (Master Plan §8 FR-022).
@@ -286,9 +298,9 @@ statuses, prescribers, and timestamps.
 
 ### Measurable Outcomes
 
-- **SC-001**: A Doctor can create a structured prescription on a finalised
-  encounter, with all required fields, and save it as a draft in a single
-  uninterrupted flow.
+- **SC-001**: A Doctor can create a structured prescription on their own
+  finalised encounter, with all required fields, and save it as a draft in
+  a single uninterrupted flow.
 - **SC-002**: A draft prescription can be finalised only by its prescriber;
   a finalised prescription cannot be edited in place; cancellation
   requires a reason and is terminal.
@@ -298,8 +310,9 @@ statuses, prescribers, and timestamps.
   test data has a corresponding audit event with actor and timestamp.
 - **SC-005**: A Receptionist attempting to create, finalise, or cancel a
   prescription is denied by the backend (not merely by a hidden button) in
-  automated permission tests; a Doctor attempting to finalise or cancel
-  another Doctor's prescription is likewise denied.
+  automated permission tests; a Doctor attempting to create a
+  prescription on another Doctor's finalised encounter, or to finalise or
+  cancel another Doctor's prescription, is likewise denied.
 - **SC-006**: The implemented feature contains no treatment-recommendation
   or automated-dosing behaviour: no endpoint, field, or UI element suggests
   a medication, dose, or duration. (Verified by review against FR-013d.)
@@ -313,7 +326,7 @@ statuses, prescribers, and timestamps.
 |---|---|---|---|---|---|
 | Admin | No | No | No | No | No — no automatic entitlement to clinical content (Master Plan §5) |
 | Receptionist / Registration | No | No | No | No | No |
-| Doctor / Clinician | Yes — on a finalised encounter, as prescriber | Yes | Yes | Yes | Yes — own prescriptions only (P-12); another Doctor's prescriptions are not visible |
+| Doctor / Clinician | Yes — only on their own finalised encounter, as prescriber (P-13) | Yes | Yes | Yes | Yes — own prescriptions only (P-12); another Doctor's prescriptions are not visible |
 | Nurse | No in this spec | No | No | No | No in this spec — there is no nursing module in the current module plan (M7 is Prescription itself; nursing observations are P2/future, Master Plan §4.2), so no nursing spec grants access |
 | Lab Technician | No | No | No | No | No |
 | Pharmacist | No in this spec | No | No | No | No in this spec — no Pharmacist access in v1 (P-09); dispensing is M12 (future) |
@@ -354,7 +367,8 @@ optional; patient statuses Active / Inactive / Merged / Archived.
   endpoints assume a signed-in Doctor and a finalised encounter.
 - **Module status**: this feature is committed module M7 (owner decision
   2026-11-22); this spec was approved by the owner on 2026-12-11
-  (P-06–P-12), so implementation may proceed in module order.
+  (P-06–P-12; P-13 added 2026-12-12), so implementation may proceed in
+  module order.
 - All demo/test data is synthetic; no real patient records are used.
 - Display timezone for dates/times is Asia/Karachi; timestamps are stored in
   UTC and displayed in Asia/Karachi (ADR-001).
@@ -446,11 +460,24 @@ Spec 005's E-01…E-15, or Spec 007's L-01…L-14.
     prescriptions is not granted in v1; if the hospital needs it, it is
     a new decision, not a silent exception.
 
+13. **P-13 (M7-T02, owner decision 2026-12-12) — A Doctor may create a
+    prescription only on their own finalised encounter.** Creating a
+    prescription on another Doctor's finalised encounter is refused
+    with 403, and the refusal leaks neither the other Doctor's identity
+    nor any encounter details. Rationale: Spec 005 decided a Doctor
+    sees only their own encounters (E-12), P-12 applies the same
+    own-only rule to prescription viewing, and Spec 007 L-14 tightened
+    lab ordering to the encounter's own Doctor on the same logic.
+    Cover / follow-up prescribing on another Doctor's encounter is not
+    granted in v1; if the hospital needs it, it is a new decision, not
+    a silent exception.
+
 ## Open Questions
 
 All open questions Q-001–Q-006 are RESOLVED as P-06–P-11 above (approved
-2026-12-11); P-12 additionally settles Doctor view scope. No open
-questions remain in this spec.
+2026-12-11); P-12 additionally settles Doctor view scope and P-13
+(approved 2026-12-12) settles creation ownership. No open questions
+remain in this spec.
 
 ~~1. **Q-001 — Should medication name / strength / route come from an
    admin-managed catalog, or stay free text?** A catalog would improve
@@ -496,4 +523,5 @@ questions remain in this spec.
   release planning (Phase 8), but they do not block this feature.
 - **Module status**: resolved — this feature is committed module M7
   (owner decision 2026-11-22) and the owner approved this spec on
-  2026-12-11 (P-06–P-12), so this deferral no longer applies.
+  2026-12-11 (P-06–P-12; P-13 added 2026-12-12), so this deferral no
+  longer applies.
