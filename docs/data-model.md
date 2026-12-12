@@ -338,22 +338,22 @@ Append-only (FR-012d): corrections are never overwritten, and a finalised
 encounter changes only through these rows. History is shown in
 chronological order.
 
-### 3.11 Prescription (`prescriptions`) — M7 (Spec 006, approved 2026-12-11)
+### 3.11 Prescription (`prescriptions`) — M7 (Spec 006, approved 2026-12-11; P-13 added 2026-12-12)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
-| encounter | FK → Encounter | Yes | Must be Finalized at creation (P-02); no standalone prescriptions |
-| patient | FK → Patient | Yes | Via the encounter; must always agree with the encounter's patient |
-| prescriber | FK → User (Doctor) | Yes | The authoring Doctor; only the prescriber edits/finalises/cancels (P-04, P-07) and sees the record (P-12) |
+| encounter | FK → Encounter | Yes | Must be Finalized at creation (P-02) and authored by the prescriber (P-13); no standalone prescriptions |
+| patient | FK → Patient | Yes | Derived server-side from the encounter at creation; must always agree with the encounter's patient; re-pointed on patient merge (below) |
+| prescriber | FK → User (Doctor) | Yes | The authoring Doctor and encounter clinician (P-13); only the prescriber edits/finalises/cancels (P-04, P-07) and sees the record (P-12) |
 | medication_name | varchar(255) | Yes | Free text in v1; no medication catalog (P-06). One record is exactly one medication (P-11) |
 | strength | varchar(100) | Yes | e.g. "500 mg" (required, P-01) |
-| dosage | varchar(100) | Yes | Structured where possible; avoid ambiguous free-text-only prescriptions |
+| dosage | varchar(100) | Yes | e.g. "1 tablet" (required, P-01); prescriber-entered free text, never calculated (P-06, FR-013d) |
 | route | varchar(50) | Yes | e.g. Oral, IV — free text in v1, no coded value list (P-06; required, P-01) |
-| frequency | varchar(100) | Yes | e.g. "twice daily" |
+| frequency | varchar(100) | Yes | e.g. "twice daily" (required, P-01) |
 | duration | varchar(100) | Yes | e.g. "7 days" (required, P-01) |
 | instructions | text, optional | No | |
-| status | enum: Draft / Finalised / Cancelled | — | Default Draft; Cancelled is terminal |
+| status | enum: Draft / Finalized / Cancelled | — | Default Draft; DB check constraint on the three values; Cancelled is terminal |
 | created_by | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
 | finalised_by | FK → User, nullable | No | The prescriber |
@@ -367,7 +367,20 @@ safety checking (interaction / allergy / duplicate) (Master Plan M06,
 P-08). No print step in v1 (P-10). No pharmacy dispensing/stock logic
 and no Pharmacist access in v1 — dispensing is M12, out of scope (P-09).
 A finalised prescription is never edited in place: cancel with a reason
-and reissue (P-03). Never hard-deleted.
+and reissue (P-03). Never hard-deleted. There is no uniqueness
+constraint on patient, encounter, prescriber, medication, or status:
+the same medication may be prescribed twice for one encounter as
+separate records (P-08, P-11).
+
+Patient merge: `repoint_prescriptions_for_merge` (prescriptions
+service, called from `patients.services.merge_patients` inside the
+merge transaction, lab precedent) updates every Draft, Finalized, and
+Cancelled prescription from the losing patient to the surviving
+patient, leaves the encounter FK and all clinical/history fields
+unchanged, and writes one `prescription.repointed` audit event per
+prescription (metadata: kept/archived MRN only). Re-pointing never
+refuses the merge, because prescriptions have no per-patient
+uniqueness rule.
 
 ### 3.12 LabRequest (`laboratory`) — M6 (Spec 007, approved 2026-12-07)
 
@@ -540,7 +553,7 @@ and exact fields are decided by the organization/billing specs.
 | Patient | Active / Inactive / Merged / Archived | Active → Inactive / Archived (reason recorded); any → Merged only by Admin merge; Merged is terminal. No transition deletes the record. |
 | Appointment | Scheduled / Arrived / Completed / Cancelled / No-show | Scheduled → Arrived / Cancelled / No-show; Arrived → Completed / Cancelled. Completed / Cancelled / No-show are terminal (Spec 004 D-01). No "Checked-in" or "In-progress" state in v1 (D-02). |
 | Encounter | Draft / Finalized | Draft → Finalized. Finalized is terminal; changes only via EncounterCorrection (Spec 005 E-11). |
-| Prescription [P1] | Draft / Finalised / Cancelled | Draft → Finalised / Cancelled. Finalised → Cancelled (audited). |
+| Prescription [P1] | Draft / Finalized / Cancelled | Draft → Finalized / Cancelled. Finalized → Cancelled (audited, reason required). Cancelled is terminal (Spec 006 P-03). |
 | LabRequest [P1] | Requested / Collected / Received / In-progress / Completed / Cancelled | Forward through the chain; Cancelled from any pre-Completed state. |
 | LabResult [P1] | No states — a result is entered once and is complete on entry (L-10) | Entering a result completes its request; changes only via LabResultCorrection (Spec 007 L-12). No Draft / Finalised / Approved lifecycle in v1. |
 | Invoice [P1] | Unpaid / Partially paid / Paid / Voided / Refunded | Unpaid → Partially paid → Paid as payments arrive; → Voided / Refunded only via the approved audited process. |

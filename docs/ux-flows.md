@@ -51,7 +51,7 @@ the backend denies it).
 | Appointments | Yes | Yes | Yes (own) | — | — | — | — | Yes (own dept) | — |
 | Encounters | Yes | — | Yes (own) | —* | — | — | — | — | — |
 | Laboratory queue | Yes | — | Yes (own requests) | — | Yes | — | — | — | — |
-| Prescriptions [P1] | — | — | Yes (own only, P-12) | — | — | — (P-09) | — | — | — |
+| Prescriptions | — | — | Yes (own only, P-12; create only on own finalised encounter, P-13) | — | — | — (P-09) | — | — | — |
 | Billing | Yes | — | — | — | — | — | Yes | — | — |
 | Reports | Yes | Yes (appt) | Yes* | — | Yes (lab) | — | Yes | Yes (own dept) | Yes |
 | Administration | Yes | — | — | — | — | — | — | — | — |
@@ -60,9 +60,10 @@ the backend denies it).
 \* Marked cells depend on a feature spec that does not exist yet: Nurse and
 Pharmacist dashboard/encounter access, and the Doctor's report scope, are
 decided by the encounters and reporting specs. Prescription access is
-decided by Spec 006 (approved 2026-12-11): Doctor own-only (P-12), no
-Admin or Pharmacist access in v1 (P-09). Nurse / Lab / Pharmacist /
-Billing have **no patient-search access in v1** (Spec 001) — their own specs grant the access their workflows need.
+decided by Spec 006 (approved 2026-12-11; P-13 added 2026-12-12):
+Doctor own-only (P-12), creation only on the Doctor's own finalised
+encounter (P-13), no Admin or Pharmacist access in v1 (P-09). Nurse /
+Lab / Pharmacist / Billing have **no patient-search access in v1** (Spec 001) — their own specs grant the access their workflows need.
 The Auditor/Supervisor role is read-only throughout.
 
 ## 3. Screen list
@@ -83,7 +84,7 @@ Candidate screens from Master Plan §13.3, extended with the screens Spec
 | S-09 | Encounter workspace (notes, diagnoses) | Doctor | M05 encounters |
 | S-10 | Laboratory queue | Lab Technician | M08 lab [P1] |
 | S-11 | Lab result entry form | Lab Technician | M08 [P1] |
-| S-12 | Prescription form | Doctor | M06 prescriptions [P1] |
+| S-12 | Prescriptions list + create form (`/prescriptions`), prescription detail (`/prescriptions/:id`), encounter prescription history | Doctor (own only) | Spec 006 (M7) |
 | S-13 | Billing workspace (invoices, payments, balances) | Billing, Admin | M09 billing [P1] |
 | S-14 | Invoice form / payment recording | Billing | M09 [P1] |
 | S-15 | Administration (users, roles, departments, staff) | Admin | M01/M02 |
@@ -162,9 +163,10 @@ Sign in -> Dashboard (S-02): work queue (arrived/checked-in patients)
         encounter with no appointment link
   -> Encounter workspace: reason for visit, notes, diagnosis fields
   -> Save draft (can return and edit while Draft)
-  -> [Order a lab test? (P1)] -> create lab request from the encounter
-  -> [Prescribe? (P1)] -> prescription form (S-12), draft -> finalised
   -> "Finalise encounter" (!) -> status Finalised
+  -> [Order a lab test?] -> create lab request from the finalised encounter
+  -> [Prescribe?] -> prescription form (S-12) on the Doctor's own
+     finalised encounter, draft -> finalised (or cancelled with reason)
   -> [Correction needed after finalising?] -> traceable correction path
      (exact path defined by the encounters spec — see data-model.md OQ-2;
       the UI must not offer a silent edit)
@@ -264,8 +266,10 @@ explicitly required (Master Plan §5).
   appointment) are allowed is undecided (api-contract.md OQ-7). If allowed,
   the entry point needs a defined screen (from S-06 or S-02).
 - **OQ-3 — Nurse and Pharmacist screens.** Prescriptions are decided by
-  Spec 006 (approved 2026-12-11: no Nurse or Pharmacist prescription
-  access in v1, P-09). Their remaining workflows (nursing observations —
+  Spec 006 (approved 2026-12-11; P-13 added 2026-12-12: Doctor own-only,
+  creation only on the Doctor's own finalised encounter, no Nurse or
+  Pharmacist prescription access in v1, P-09). Their remaining workflows
+  (nursing observations —
   P2/future, no module in the current plan; dispensing M12) have no
   approved spec; their navigation and screens cannot be designed until
   those specs exist. The map in §2 marks them accordingly rather than
