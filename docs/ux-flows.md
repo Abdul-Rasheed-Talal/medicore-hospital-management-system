@@ -84,7 +84,7 @@ Candidate screens from Master Plan §13.3, extended with the screens Spec
 | S-09 | Encounter workspace (notes, diagnoses) | Doctor | M05 encounters |
 | S-10 | Laboratory queue | Lab Technician | M08 lab [P1] |
 | S-11 | Lab result entry form | Lab Technician | M08 [P1] |
-| S-12 | Prescriptions list + create form (`/prescriptions`), prescription detail (`/prescriptions/:id`), encounter prescription history | Doctor (own only) | Spec 006 (M7) |
+| S-12 | Prescriptions list + create form (`/prescriptions`), prescription detail (`/prescriptions/:id`), encounter prescription history — implemented M7-T04 (2026-12-13): own list newest-first with status filter, create form with own-finalised-encounter picker (encounter history links in with `?encounter=<id>` preselected), Draft edit/finalise/cancel-with-reason, Finalized read-only except cancel, Cancelled read-only with reason; non-Doctors see no-access and make no prescription API call | Doctor (own only) | Spec 006 (M7) |
 | S-13 | Billing workspace (invoices, payments, balances) | Billing, Admin | M09 billing [P1] |
 | S-14 | Invoice form / payment recording | Billing | M09 [P1] |
 | S-15 | Administration (users, roles, departments, staff) | Admin | M01/M02 |

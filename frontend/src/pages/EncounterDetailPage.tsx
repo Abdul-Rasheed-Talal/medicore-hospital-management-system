@@ -19,6 +19,11 @@ import {
   type EncounterUpdateInput,
 } from '@/lib/encounters'
 import {
+  formatPrescriptionDateTime,
+  listPrescriptions,
+  type PrescriptionListItem,
+} from '@/lib/prescriptions'
+import {
   FieldError,
   firstError,
   inputClassName,
@@ -46,7 +51,86 @@ import {
  *    encounter so the Doctor can see it did NOT change (E-15) — the
  *    appointment stays Arrived until the appointment workflow
  *    completes it.
+ *
+ * M7-T04 judgement call (for the M7-T06 review): the prescription
+ * history section loads only for the authoring Doctor on a Finalized
+ * encounter (P-12, P-13) — Receptionist schedule-context viewers and
+ * every non-Doctor role see no prescription content and the page
+ * makes no prescription API call for them. A history load failure is
+ * shown inside the section and never blocks the encounter record.
  */
+
+function PrescriptionHistory({ encounterId }: { encounterId: string }) {
+  const [prescriptions, setPrescriptions] = useState<
+    PrescriptionListItem[] | null
+  >(null)
+  const [historyError, setHistoryError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await listPrescriptions({ encounter: encounterId })
+        if (!cancelled) setPrescriptions(data.results)
+      } catch (err) {
+        if (!cancelled) {
+          setHistoryError(
+            err instanceof ApiError
+              ? err.detail
+              : 'Could not load prescriptions for this encounter.',
+          )
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [encounterId])
+
+  return (
+    <section aria-label="Prescriptions" className="mt-6 max-w-2xl">
+      <h2 className="text-lg font-semibold">Prescriptions</h2>
+      {historyError ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {historyError}
+        </p>
+      ) : prescriptions === null ? (
+        <p className="mt-2 text-sm text-muted-foreground">Loading…</p>
+      ) : prescriptions.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          No prescriptions for this encounter yet.
+        </p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-2">
+          {prescriptions.map((prescription) => (
+            <li
+              key={prescription.id}
+              className="rounded-md border p-3 text-sm"
+            >
+              <Link
+                to={`/prescriptions/${prescription.id}`}
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                {prescription.medication_name}
+              </Link>{' '}
+              {prescription.strength} · {prescription.dosage} ·{' '}
+              {prescription.frequency} · {prescription.duration}
+              <span className="block text-xs text-muted-foreground">
+                {prescription.status} ·{' '}
+                {formatPrescriptionDateTime(prescription.created_at)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button asChild className="mt-3">
+        <Link to={`/prescriptions?encounter=${encounterId}`}>
+          New prescription
+        </Link>
+      </Button>
+    </section>
+  )
+}
 
 export default function EncounterDetailPage() {
   const { id } = useParams()
@@ -647,6 +731,10 @@ export default function EncounterDetailPage() {
                 ))}
               </ul>
             </section>
+          )}
+
+          {canWrite && isAuthor && encounter.status === 'Finalized' && (
+            <PrescriptionHistory encounterId={encounter.id} />
           )}
         </>
       )}
