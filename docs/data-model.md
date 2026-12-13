@@ -338,7 +338,7 @@ Append-only (FR-012d): corrections are never overwritten, and a finalised
 encounter changes only through these rows. History is shown in
 chronological order.
 
-### 3.11 Prescription (`prescriptions`) — M7 (Spec 006, approved 2026-12-11; P-13 added 2026-12-12)
+### 3.11 Prescription (`prescriptions`) — M7 (Spec 006, approved 2026-12-11; P-13 added 2026-12-12; backend implemented in M7-T03, 2026-12-13)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|

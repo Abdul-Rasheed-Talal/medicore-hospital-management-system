@@ -29,6 +29,7 @@ from appointments.services import repoint_appointments_for_merge
 from audit.services import record_event
 from encounters.services import repoint_encounters_for_merge
 from laboratory.services import repoint_lab_requests_for_merge
+from prescriptions.services import repoint_prescriptions_for_merge
 
 from .crypto import hash_national_id, mask_national_id, normalize_national_id
 from .models import DuplicateCandidate, Patient, PatientCorrection
@@ -404,9 +405,11 @@ def merge_patients(*, user, kept, losing, reason):
     the view). The losing record becomes Merged and points at the
     surviving record; it is never hard-deleted. The losing record's
     appointments re-point to the survivor (Spec 004 D-15), its
-    encounters re-point too (Spec 005 edge case), and its lab
-    requests re-point too (Spec 007 edge case) — inside the same
-    transaction, so a refused re-point rolls the whole merge back."""
+    encounters re-point too (Spec 005 edge case), its lab
+    requests re-point too (Spec 007 edge case), and its
+    prescriptions re-point too (Spec 006 edge case) — inside the
+    same transaction, so a refused re-point rolls the whole merge
+    back."""
     if not (reason or "").strip():
         raise DRFValidationError(
             {"reason": "A reason is required when merging patient records."}
@@ -438,6 +441,9 @@ def merge_patients(*, user, kept, losing, reason):
         # Spec 007 edge case: lab requests belong to the person too.
         # Re-pointing never refuses (M6-T03 judgement call #5).
         repoint_lab_requests_for_merge(user=user, kept=kept, losing=losing)
+        # Spec 006 edge case: prescriptions belong to the person
+        # too. Re-pointing never refuses (M7-T03 judgement call #7).
+        repoint_prescriptions_for_merge(user=user, kept=kept, losing=losing)
         losing.status = Patient.Status.MERGED
         losing.merged_into = kept
         losing.status_reason = reason.strip()

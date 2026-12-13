@@ -338,7 +338,7 @@ No delete endpoint for encounters; a finalised encounter is never hard-deleted (
 
 OQ-7 (walk-in encounters) RESOLVED 2026-12-03 (M5-T01): walk-in recording by the Receptionist IS the approval in v1; the Doctor accepts by starting the encounter (`walk_in: true`, no appointment). There is no separate walk-in approval record in v1.
 
-## 10. `/api/prescriptions/` — Prescriptions **[M7]** (Spec 006, approved 2026-12-11; P-13 added 2026-12-12)
+## 10. `/api/prescriptions/` — Prescriptions **[M7]** (Spec 006, approved 2026-12-11; P-13 added 2026-12-12; backend implemented in M7-T03, 2026-12-13)
 
 A Doctor creates a prescription only on their own finalised encounter
 (P-13), sees only their own prescriptions (P-12), and only the
@@ -350,7 +350,11 @@ v1 (P-06). Lists use `MediCorePagination` (20/page, max 100), default
 ordering newest first, and filters never widen the own-only scope. No
 `PUT` and no `DELETE` on any prescription endpoint (405) —
 prescriptions are never hard-deleted (FR-022). No representation
-contains `national_id`, encounter notes, or diagnoses.
+contains `national_id`, encounter notes, or diagnoses. Creation is
+refused for a non-Active patient (appointments/encounters/laboratory
+precedent); a malformed patient/encounter list filter is a `400`,
+never a `500`. Implementation judgement calls are recorded in
+`backend/prescriptions/services.py` for the M7-T06 review.
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
