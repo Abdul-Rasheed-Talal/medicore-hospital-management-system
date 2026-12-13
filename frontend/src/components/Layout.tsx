@@ -5,6 +5,7 @@ import { canSearchPatients } from '@/lib/patients'
 import { canViewAppointments } from '@/lib/appointments'
 import { canViewEncounters } from '@/lib/encounters'
 import { canViewLabRequests } from '@/lib/laboratory'
+import { canViewPrescriptions } from '@/lib/prescriptions'
 import { Button } from '@/components/ui/button'
 
 /** Shared page shell: header with navigation, then the page content. */
@@ -46,6 +47,11 @@ export default function Layout() {
             {user && canViewLabRequests(user.role) && (
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/lab">Laboratory</Link>
+              </Button>
+            )}
+            {user && canViewPrescriptions(user.role) && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/prescriptions">Prescriptions</Link>
               </Button>
             )}
             {user && (

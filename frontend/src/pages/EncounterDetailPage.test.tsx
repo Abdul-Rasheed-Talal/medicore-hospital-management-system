@@ -18,6 +18,10 @@ import {
   updateEncounter,
   type Encounter,
 } from '@/lib/encounters'
+import {
+  listPrescriptions,
+  type Prescription,
+} from '@/lib/prescriptions'
 import type { SessionUser } from '@/context/AuthContext'
 
 vi.mock('@/lib/encounters', async (importOriginal) => {
@@ -30,6 +34,11 @@ vi.mock('@/lib/encounters', async (importOriginal) => {
     createCorrection: vi.fn(),
     deleteDiagnosis: vi.fn(),
   }
+})
+
+vi.mock('@/lib/prescriptions', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/prescriptions')>()
+  return { ...original, listPrescriptions: vi.fn() }
 })
 
 const doctorUser: SessionUser = {
@@ -137,6 +146,13 @@ describe('EncounterDetailPage', () => {
     vi.mocked(finalizeEncounter).mockReset()
     vi.mocked(createCorrection).mockReset()
     vi.mocked(deleteDiagnosis).mockReset()
+    vi.mocked(listPrescriptions).mockReset()
+    vi.mocked(listPrescriptions).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
     currentUser = doctorUser
   })
 
@@ -688,5 +704,139 @@ describe('EncounterDetailPage', () => {
     expect(screen.getByLabelText('Clinical notes')).toHaveValue(
       'Temperature 100F now.',
     )
+  })
+})
+
+describe('EncounterDetailPage — prescription history (M7-T04, P-12, P-13)', () => {
+  function historyPrescription(
+    overrides: Partial<Prescription> = {},
+  ): Prescription {
+    return {
+      id: '99999999-9999-9999-9999-999999999999',
+      patient: {
+        id: '11111111-1111-1111-1111-111111111111',
+        mrn: 'MC-2026-000001',
+        full_name: 'Ahmed Raza',
+      },
+      encounter: {
+        id: ENCOUNTER_ID,
+        status: 'Finalized',
+        encounter_datetime: twoHoursAgo(),
+      },
+      prescriber: { id: 2, username: 'doctor1', full_name: 'Dr Sara Khan' },
+      medication_name: 'Paracetamol',
+      strength: '500 mg',
+      dosage: '1 tablet',
+      route: 'Oral',
+      frequency: 'Three times daily',
+      duration: '5 days',
+      instructions: 'After meals',
+      status: 'Finalized',
+      created_by: 'doctor1',
+      created_at: anHourAgo(),
+      updated_at: anHourAgo(),
+      finalised_by: 'doctor1',
+      finalised_at: anHourAgo(),
+      cancelled_by: null,
+      cancelled_at: null,
+      cancellation_reason: null,
+      ...overrides,
+    }
+  }
+
+  function finalisedEncounter() {
+    return draftEncounter({
+      status: 'Finalized',
+      finalised_by: 'doctor1',
+      finalised_at: anHourAgo(),
+    })
+  }
+
+  beforeEach(() => {
+    vi.mocked(getEncounter).mockReset()
+    vi.mocked(listPrescriptions).mockReset()
+    currentUser = doctorUser
+  })
+
+  it('shows own prescriptions for a finalised encounter with detail links', async () => {
+    vi.mocked(getEncounter).mockResolvedValue(finalisedEncounter())
+    vi.mocked(listPrescriptions).mockResolvedValue({
+      count: 2,
+      next: null,
+      previous: null,
+      results: [
+        historyPrescription(),
+        historyPrescription({
+          id: '88888888-8888-8888-8888-888888888888',
+          medication_name: 'Ibuprofen',
+          status: 'Cancelled',
+          cancelled_by: 'doctor1',
+          cancelled_at: anHourAgo(),
+          cancellation_reason: 'Wrong medication',
+        }),
+      ],
+    })
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText('Paracetamol')).toBeInTheDocument()
+    })
+    expect(vi.mocked(listPrescriptions)).toHaveBeenCalledWith(
+      expect.objectContaining({ encounter: ENCOUNTER_ID }),
+    )
+    expect(screen.getByText('Ibuprofen')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Paracetamol/ }),
+    ).toHaveAttribute(
+      'href',
+      '/prescriptions/99999999-9999-9999-9999-999999999999',
+    )
+    // Create entry point preselects this encounter (tasks.md M7-T04).
+    expect(
+      screen.getByRole('link', { name: /New prescription/ }),
+    ).toHaveAttribute('href', `/prescriptions?encounter=${ENCOUNTER_ID}`)
+  })
+
+  it('shows an empty history state with the create entry point', async () => {
+    vi.mocked(getEncounter).mockResolvedValue(finalisedEncounter())
+    vi.mocked(listPrescriptions).mockResolvedValue({
+      count: 0,
+      next: null,
+      previous: null,
+      results: [],
+    })
+    renderDetail()
+    await waitFor(() => {
+      expect(
+        screen.getByText('No prescriptions for this encounter yet.'),
+      ).toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('link', { name: /New prescription/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows no prescription section on a draft encounter and makes no call', async () => {
+    vi.mocked(getEncounter).mockResolvedValue(draftEncounter())
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('Fever for three days')).toBeInTheDocument()
+    })
+    expect(
+      screen.queryByRole('heading', { name: 'Prescriptions' }),
+    ).not.toBeInTheDocument()
+    expect(vi.mocked(listPrescriptions)).not.toHaveBeenCalled()
+  })
+
+  it('shows no prescription content to a Receptionist and makes no call', async () => {
+    currentUser = receptionistUser
+    vi.mocked(getEncounter).mockResolvedValue(finalisedEncounter())
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.getByText(/Schedule context only/)).toBeInTheDocument()
+    })
+    expect(
+      screen.queryByRole('heading', { name: 'Prescriptions' }),
+    ).not.toBeInTheDocument()
+    expect(vi.mocked(listPrescriptions)).not.toHaveBeenCalled()
   })
 })

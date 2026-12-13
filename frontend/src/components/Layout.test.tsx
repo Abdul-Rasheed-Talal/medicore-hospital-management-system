@@ -65,4 +65,29 @@ describe('Layout', () => {
       screen.queryByRole('link', { name: 'Patients' }),
     ).not.toBeInTheDocument()
   })
+  it('shows the Prescriptions link to Doctors only (Spec 006, P-09, P-12)', () => {
+    currentUser = {
+      ...receptionistUser,
+      id: 2,
+      username: 'doctor1',
+      role: 'doctor',
+    }
+    renderLayout()
+    expect(screen.getByRole('link', { name: 'Prescriptions' })).toHaveAttribute(
+      'href',
+      '/prescriptions',
+    )
+  })
+
+  it.each(['admin', 'receptionist', 'nurse', 'lab_technician', 'pharmacist', 'billing'])(
+    'hides the Prescriptions link from %s',
+    (role) => {
+      currentUser = { ...receptionistUser, id: 9, username: `${role}1`, role }
+      renderLayout()
+      expect(
+        screen.queryByRole('link', { name: 'Prescriptions' }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
 })
