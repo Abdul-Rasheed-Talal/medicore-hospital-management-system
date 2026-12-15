@@ -105,6 +105,12 @@ Minimum set for the MVP (one per included workflow):
    balance/status update → receipt reference.
 6. **Admin**: create user → assign role → sign in as that user → only
    permitted functions visible; disable account → access revoked.
+7. **Prescriptions** (M7, Spec 006): Doctor finalises an encounter →
+   creates a structured prescription draft → edits → finalises →
+   encounter history shows it; a second record is cancelled with a
+   reason and retained as Cancelled; all six non-Doctor roles are
+   denied access (implemented in `frontend/e2e/prescriptions.spec.ts`,
+   M7-T05).
 
 E2E runs against a seeded synthetic dataset in a test environment, never
 against a shared demo database that other work depends on.
