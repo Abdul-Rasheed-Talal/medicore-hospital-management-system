@@ -4,17 +4,15 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft — **committed module M8, NOT APPROVED, DO NOT IMPLEMENT
-YET.** The owner decided on 2026-11-22 that Prescription, Billing and
-Online Payments are each their own separate module because they are
-important, and must not be lumped together or deferred as a group.
+**Status**: APPROVED 2026-12-16 (owner approved decisions B-01–B-12 as
+proposed, resolving OQ-008-2–OQ-008-13; recorded in Decisions below).
+**Committed module M8.** The owner decided on 2026-11-22 that Prescription,
+Billing and Online Payments are each their own separate module because they
+are important, and must not be lumped together or deferred as a group.
 Billing is therefore committed scope in the module plan (M8), not a
 deferred candidate — the old Phase 6 "choose lab OR billing OR
-prescription" pick no longer applies to it. This spec becomes an
-implementation instruction only when the owner confirms or replaces the
-Open Questions below and approves this spec (Master Plan §4.4 Scope
-Control Rule). Until then it is a requirements draft, not an
-implementation instruction.
+prescription" pick no longer applies to it. This spec is now an
+implementation instruction for M8 (Master Plan §4.4 Scope Control Rule).
 
 **Input**: Master Plan v1.0 (22 November 2026, draft planning baseline), §4.2
 P1 Candidate, §4.3 out of scope, §5 Billing Staff / Cashier, §6 M09, §7
@@ -39,9 +37,9 @@ decimal-safe arithmetic, and retains the full transaction history.
 
 This spec is deliberately narrow: create invoices from approved services,
 record payments, track the invoice balance and state, and correct mistakes
-through an approved, audited void/refund process. It does not include real
-payment settlement, banking integration, insurance claims, or tax/discount
-rules — none of those are defined (see Open Questions).
+through an approved, audited void/refund process. Discounts are defined
+(B-05); tax is not applied in v1 (B-06). It does not include real payment
+settlement, banking integration, or insurance claims.
 
 ### Scope
 
@@ -49,9 +47,9 @@ rules — none of those are defined (see Open Questions).
 
 - Create an invoice with line items from approved services and charges
   (FR-016, Master Plan §6 M09, §7 WF-04 steps 1–2)
-- Calculate subtotal and total using decimal-safe arithmetic; discount/tax
-  only if defined — no discount or tax rule is defined in v1, so none is
-  applied (see FR-003 and OQ-008-6 / OQ-008-7)
+- Calculate subtotal, discount, and total using decimal-safe arithmetic in
+  PKR (B-03); invoice-level discounts per B-05; no tax in v1 (B-06)
+  (see FR-003)
 - Record one or more payments per invoice, each with amount, method, date,
   and receipt reference, as records separate from the invoice (FR-017,
   WF-04 steps 3–5)
@@ -67,9 +65,11 @@ rules — none of those are defined (see Open Questions).
 - Real payment settlement, banking integrations, card processing, or
   insurance claim submission (Master Plan §4.3 — out of scope unless
   explicitly approved)
-- Discount or tax calculation rules (none defined; see Open Questions)
-- Setting service prices — prices come from the approved service catalog
-  (M02 hospital setup); this spec only consumes them
+- Tax calculation (none in v1, B-06)
+- Online payment gateways / settlement (M9, Spec 010); M8 records manual
+  counter payments only (B-04)
+- Setting service prices inside Billing — Admin sets prices in the service
+  catalog (M02, B-12); Billing consumes and snapshots them
 - Clinical content: Billing sees billing data only; clinical notes are
   hidden unless specifically needed (Master Plan §5)
 - Patient portal, notifications, or patient self-payment
@@ -101,9 +101,9 @@ needs to exist for this to be demonstrated.
    **When** they create an invoice for a patient from those services,
    **Then** an invoice is created with one line item per selected service,
    each showing service, quantity, unit price, and line total, a subtotal
-   equal to the sum of the line totals, a total equal to the subtotal (no
-   discount/tax rule is defined in v1), state Unpaid, and created-by /
-   created-at audit fields.
+   equal to the sum of the line totals, a total equal to the subtotal minus
+   any authorised discount (B-05; no tax, B-06), state Unpaid (or Paid if
+   the total is zero, B-11), and created-by / created-at audit fields.
 2. **Given** an invoice-creation form with a missing required field (e.g.
    no patient, no line items),
    **When** they submit it,
@@ -119,6 +119,13 @@ needs to exist for this to be demonstrated.
    **When** they try to create an invoice,
    **Then** the action is denied by the backend with a permission error,
    not just hidden in the UI.
+5. **Given** no linked appointment or encounter,
+   **When** Billing staff try to create an invoice,
+   **Then** creation is refused — standalone invoices are not allowed (B-09).
+6. **Given** a discount above 10% of the subtotal,
+   **When** a Billing user (not Admin) tries to apply it,
+   **Then** it is refused; discounts above 10% are Admin-only and every
+   discount requires a reason (B-05).
 
 ### User Story 2 — Record a payment (Priority: P1)
 
@@ -137,9 +144,10 @@ payments totalling the full amount moves the invoice to Paid.
 **Acceptance Scenarios**:
 
 1. **Given** an Unpaid invoice with total 5,000,
-   **When** a cashier records a payment of 2,000 with method, date, and
-   receipt reference,
-   **Then** a separate Payment record is created, the outstanding balance
+   **When** a cashier records a payment of 2,000 with method and date (plus
+   a reference for non-cash methods, B-04),
+   **Then** a separate Payment record is created with a system-generated
+   receipt reference `RCPT-YYYY-NNNNNN` (B-02), the outstanding balance
    becomes 3,000, and the invoice state becomes Partially paid.
 2. **Given** a Partially paid invoice with 3,000 outstanding,
    **When** a cashier records a further payment of 3,000,
@@ -149,14 +157,15 @@ payments totalling the full amount moves the invoice to Paid.
    **Then** the payment is rejected with an understandable error and no
    Payment record is created — overpayment is not permitted.
 4. **Given** a payment form with a missing required field (amount, method,
-   date, or receipt reference),
+   date, or the reference required for non-cash methods),
    **When** they submit it,
    **Then** no Payment record is created and a field-level error names the
    missing field.
 5. **Given** a payment with a date in the future,
    **When** they submit it,
    **Then** the payment is rejected — a payment cannot be dated after
-   today (Asia/Karachi).
+   today (Asia/Karachi). A payment dated up to 7 days in the past is
+   accepted with a recorded reason; older than 7 days is rejected (B-10).
 
 ### User Story 3 — View an invoice and its transaction history (Priority: P2)
 
@@ -248,26 +257,25 @@ edited.
   existing invoices: line-item prices are fixed at invoice creation (see
   User Story 1, scenario 3). New invoices use the current catalog price.
 - What happens when an invoice total is zero (e.g. all line items are
-  zero-priced services)? A zero-total invoice is created in state Paid
-  with balance 0 — it is owed nothing, so no payment is needed. (If the
-  owner instead wants zero-total invoices to be impossible, that is
-  OQ-008-12.)
-- What happens when a payment's receipt reference duplicates an existing
-  one? Receipt references are unique; the duplicate is rejected with an
-  understandable error.
+  zero-priced services, or a 100% authorised discount)? A zero-total
+  invoice is created in state Paid with balance 0 — it is owed nothing, so
+  no payment is needed (B-11).
+- Receipt references are system-generated `RCPT-YYYY-NNNNNN` (B-02), so
+  duplicates cannot be entered; the unique constraint remains as a guard.
 - What happens when a cashier tries to record a payment of zero or a
   negative amount? Rejected by backend validation.
 - What happens when an invoice is partially paid and then voided? It
   cannot be voided — an invoice with any payment recorded must go through
-  refund (see User Story 4, scenario 3). How a *partial* refund is handled
-  is not defined in v1 (OQ-008-8).
-- What happens when a payment is recorded with a backdated date? Not
-  decided in this spec — see OQ-008-11.
-- What happens when billing staff search for a patient? They cannot
-  free-text search patients in v1 (Spec 001 permissions; Nurse / Lab /
-  Pharmacist / Billing have no patient search in v1). Billing reaches a
-  patient only through a linked appointment, encounter, or invoice, seeing
-  name and MRN only.
+  refund (see User Story 4, scenario 3). Refunds are Admin-only and
+  full-amount only in v1; partial refunds are refused (B-07).
+- What happens when a payment is recorded with a backdated date? Accepted
+  up to 7 days in the past with a recorded reason; older is rejected
+  (B-10).
+- What happens when billing staff search for a patient? They have no
+  general patient search (Spec 001), but Billing gets a narrow
+  billing-context lookup by MRN returning name + MRN and the linked
+  appointment/encounter identifiers and dates only (B-12) — no CNIC, no
+  clinical content.
 
 ## Requirements *(mandatory)*
 
@@ -284,20 +292,29 @@ edited.
   existing invoice.
 - **FR-003**: All money arithmetic MUST be decimal-safe: Python `Decimal`
   and PostgreSQL `NUMERIC`/`DECIMAL`, never binary floating point
-  (Master Plan §9.1). Subtotal MUST equal the exact sum of line totals.
-  Discount and tax MUST be calculated only if defined — no discount or tax
-  rule is defined in v1, so the invoice total MUST equal the subtotal and
-  no discount/tax line may appear. Amounts are stored to two decimal
-  places.
+  (Master Plan §9.1), in PKR only (B-03). Subtotal MUST equal the exact
+  sum of line totals. Discount is invoice-level, fixed amount or
+  percentage (B-05): Billing may apply up to 10% of the subtotal, above
+  10% is Admin-only, and every discount MUST record a reason and the
+  authorising user. Total MUST equal subtotal minus discount. Tax MUST
+  NOT be applied in v1; the tax total stays 0 (B-06). Amounts are stored
+  to two decimal places.
 - **FR-004**: Every invoice MUST have a unique system-generated invoice
-  number, a link to exactly one patient (by MRN), an optional link to the
-  originating appointment and/or encounter, a state, a total, an
-  outstanding balance, and created-by / created-at audit fields. Staff
-  MUST NOT type the invoice number by hand. (Number format: OQ-008-2.)
+  number in the format `INV-YYYY-NNNNNN` with a yearly-reset sequence
+  (B-01), a link to exactly one patient (by MRN), a required link to the
+  originating appointment or encounter (standalone invoices MUST be
+  refused, B-09), a state, a total, an outstanding balance, and
+  created-by / created-at audit fields. Staff MUST NOT type the invoice
+  number by hand.
 - **FR-005**: Payments MUST be records separate from invoices (Master Plan
-  FR-017, §7.1). Each payment MUST record amount, method, date, receipt
-  reference, the invoice it pays, and recorded-by / recorded-at audit
-  fields. One invoice MAY receive more than one payment.
+  FR-017, §7.1). Each payment MUST record amount, method, date, a
+  system-generated receipt reference `RCPT-YYYY-NNNNNN` (B-02), the
+  invoice it pays, and recorded-by / recorded-at audit fields. Method MUST
+  be one of Cash, Card, Bank Transfer, Easypaisa, JazzCash (manual counter
+  recording; online gateways are M9), and non-cash methods MUST record a
+  transaction reference (B-04). One invoice MAY receive more than one
+  payment. The receipt view MUST show invoice number, line items,
+  payments, and outstanding balance (B-02).
 - **FR-006**: The outstanding balance MUST equal total minus the sum of
   payments recorded against the invoice, and MUST be maintained in the
   same database transaction as each payment. Invoice state MUST follow
@@ -314,8 +331,9 @@ edited.
   invoice MUST NOT accept payments.
 - **FR-009**: A finalised invoice's line items and total MUST be
   immutable. Corrections MUST go through void-and-reissue (Unpaid
-  invoice) or refund (Paid invoice), each with a written reason recorded.
-  (Refund approver and partial-refund handling: OQ-008-8.)
+  invoice) or refund (Paid invoice), each with a written reason recorded. Refunds are
+  Admin-only and full-amount only in v1; a partial refund MUST be refused
+  (B-07).
 - **FR-010**: The system MUST retain the full transaction history:
   invoices, line items, payments, voids, and refunds MUST NOT be
   hard-deleted. Every state change MUST record actor, timestamp, and
@@ -326,16 +344,19 @@ edited.
   Permissions); Doctor, Nurse, Lab Technician, and Pharmacist have no
   billing access; Receptionist has no billing access in v1.
 - **FR-012**: Billing access to patient identity MUST be the minimum
-  needed: Billing reaches a patient only via a linked appointment,
-  encounter, or invoice, and sees name and MRN only. Billing MUST NOT
-  see the patient's CNIC / B-Form number (encrypted, Receptionist/Admin
-  only — Spec 001 D-07/D-12) or clinical notes, and MUST NOT free-text
-  search patients in v1.
+  needed: Billing reaches a patient via a linked appointment, encounter,
+  or invoice, or via the narrow billing-context lookup (B-12: by MRN,
+  returning name + MRN and linked appointment/encounter ids and dates
+  only), and sees name and MRN only. Billing MUST NOT see the patient's
+  CNIC / B-Form number (encrypted, Receptionist/Admin only — Spec 001
+  D-07/D-12) or clinical notes, and MUST NOT free-text search patients.
 - **FR-013**: The system MUST validate all billing input on the backend
   before saving (Master Plan FR-021): amounts are positive decimals with
   at most two decimal places; quantity is a positive integer; payment
-  date is not in the future; receipt reference is present and unique.
-  The frontend MUST show field-level errors.
+  date is not in the future and not more than 7 days in the past, with a
+  reason recorded for any backdated payment (B-10); method is one of the
+  B-04 values with a reference for non-cash; discount authorisation per
+  B-05. The frontend MUST show field-level errors.
 - **FR-014**: The system MUST record audit events for invoice creation,
   payment recording, void, and refund (actor, action, target, timestamp,
   outcome) (Master Plan FR-020). Audit records MUST NOT contain
@@ -343,27 +364,35 @@ edited.
 - **FR-015**: The system MUST reject unauthenticated access to all billing
   endpoints, and MUST return understandable errors without exposing
   secrets, stack traces, or unnecessary patient data (Master Plan FR-023).
+- **FR-016**: Service prices are set by Admin only, via a price field on
+  the M2 service catalog (B-12). Billing MUST NOT create or edit catalog
+  prices. An invoice MUST snapshot each unit price at creation (FR-002),
+  so later price changes never alter existing invoices.
+- **FR-017**: Billing/Cashier is a single role in v1 (B-08): the same user
+  may create an invoice and record its payments; separation is provided by
+  the audit trail (FR-014), not by splitting the role.
 
 ### Key Entities
 
-- **Invoice**: What is owed. Key attributes: invoice number (unique,
-  system-generated), patient (link by MRN; patient fields name/DOB/phone/
-  gender/CNIC-B-Form per Spec 001 — Billing sees name and MRN only),
-  originating appointment and/or encounter (optional link), state
-  (Unpaid / Partially paid / Paid / Voided / Refunded), subtotal, total,
-  outstanding balance, created-by, created-at, updated-at. See "Data
-  fields".
+- **Invoice**: What is owed. Key attributes: invoice number
+  (`INV-YYYY-NNNNNN`, B-01), patient (link by MRN; Billing sees name and
+  MRN only), originating appointment or encounter (required link, B-09),
+  state (Unpaid / Partially paid / Paid / Voided / Refunded), subtotal,
+  discount, total, outstanding balance (all PKR, B-03), created-by,
+  created-at, updated-at. See "Data fields".
 - **InvoiceLineItem**: One charge on an invoice. Key attributes: invoice,
   service (reference to the approved service-catalog item), description,
   quantity, unit price (snapshot at creation), line total. Prices are
   `Decimal`, never float.
 - **Payment**: Money received. Key attributes: invoice, amount
-  (`Decimal`), method, date, receipt reference (unique), recorded-by,
-  recorded-at. Separate from the invoice by design (Master Plan §7.1).
-- **Refund**: Money returned against a Paid invoice. Key attributes:
-  invoice, amount, method, date, reference, reason, processed-by,
-  processed-at. A full refund moves the invoice to Refunded; partial
-  refunds are not defined in v1 (OQ-008-8).
+  (`Decimal`, PKR), method (B-04 enum), date, system-generated receipt
+  reference `RCPT-YYYY-NNNNNN` (B-02), non-cash transaction reference,
+  backdate reason where applicable (B-10), recorded-by, recorded-at.
+  Separate from the invoice by design (Master Plan §7.1).
+- **Refund**: Money returned against a Paid invoice, Admin-only and
+  full-amount only in v1 (B-07). Key attributes: invoice, amount, method,
+  date, reference, reason, processed-by, processed-at. A full refund moves
+  the invoice to Refunded; partial refunds are refused.
 - **AuditEvent**: Who did what, when, to which invoice/payment, and
   whether it succeeded (shared `audit` app; see Spec 001 data-model.md).
 
@@ -387,52 +416,54 @@ edited.
   denied by the backend (not merely by a hidden button) in automated
   permission tests.
 - **SC-006**: All P1 acceptance scenarios above pass against the
-  implemented feature before it is considered complete — once this spec
-  is approved and the owner has made the priority call.
+  implemented feature before it is considered complete.
 
 ## Permissions
 
 | Role | Create invoice | Record payment | View invoices / payments | Void invoice | Refund invoice | Patient search |
 |---|---|---|---|---|---|---|
-| Admin | Yes | Yes | Yes | Yes | To be confirmed — see OQ-008-8 (recommended: Admin-only) | Yes (per Spec 001) |
-| Billing / Cashier | Yes | Yes | Yes | Yes (Unpaid only, with reason) | No — approver to be confirmed, OQ-008-8 | No in v1 (see FR-012) |
+| Admin | Yes | Yes | Yes | Yes | Yes (Admin-only, B-07) | Yes (per Spec 001) |
+| Billing / Cashier | Yes | Yes | Yes | Yes (Unpaid only, with reason) | No (B-07) | No general search; narrow MRN lookup only (B-12, FR-012) |
 | Receptionist | No | No | No | No | No | Yes (per Spec 001) |
 | Doctor / Clinician | No | No | No | No | No | Yes, read-only (per Spec 001) |
 | Nurse | No | No | No | No | No | No in v1 |
 | Lab Technician | No | No | No | No | No | No in v1 |
 | Pharmacist | No | No | No | No | No | No in v1 |
 
-Billing Staff / Cashier is a single role in v1, matching Master Plan §5
-("Billing Staff / Cashier — prepare invoices, record payments, issue
-receipts and view balances"). Whether invoice creation and payment
-recording should be split between two people (separation of duties,
-Master Plan §5.2) is OQ-008-9. Admin's void/refund powers above are the
-spec's working assumption for the void of an Unpaid invoice; the refund
-approver is genuinely undecided and is an Open Question, not a decision.
+Billing Staff / Cashier is a single role in v1 (B-08), matching Master
+Plan §5 ("Billing Staff / Cashier — prepare invoices, record payments,
+issue receipts and view balances"); invoice creation and payment recording
+are not split between two people in v1 — the audit trail provides the
+separation. Discounts: Billing up to 10%, above 10% Admin-only, reason
+always required (B-05). Service prices: Admin-only in the catalog (B-12).
 
 ## Data fields
 
-- **Invoice**: invoice number (system-generated, unique; format OQ-008-2),
-  patient (required, by MRN), appointment (optional link), encounter
-  (optional link), state (Unpaid / Partially paid / Paid / Voided /
-  Refunded), subtotal (`Decimal`, 2dp), discount total (`Decimal`, 2dp —
-  always 0 in v1, no rule defined), tax total (`Decimal`, 2dp — always 0
-  in v1, no rule defined), total (`Decimal`, 2dp), outstanding balance
-  (`Decimal`, 2dp), created-by, created-at, updated-at.
+- **Invoice**: invoice number (`INV-YYYY-NNNNNN`, system-generated, unique,
+  yearly-reset sequence, B-01), patient (required, by MRN), appointment or
+  encounter (at least one required, B-09), state (Unpaid / Partially paid /
+  Paid / Voided / Refunded), subtotal (`Decimal`, 2dp, PKR), discount type
+  (fixed/percentage), discount value, discount total (`Decimal`, 2dp),
+  discount reason and authorised-by (required when a discount is applied,
+  B-05), tax total (`Decimal`, 2dp — always 0 in v1, B-06), total
+  (`Decimal`, 2dp), outstanding balance (`Decimal`, 2dp), created-by,
+  created-at, updated-at.
 - **InvoiceLineItem**: service (required, reference to approved
   service-catalog item), description (as on the invoice), quantity
   (positive integer), unit price (`Decimal`, 2dp, snapshot at creation),
   line total (`Decimal`, 2dp = quantity × unit price).
-- **Payment**: invoice (required), amount (`Decimal`, 2dp, positive),
-  method (required; allowed values OQ-008-4), date (required, not in the
-  future), receipt reference (required, unique; format OQ-008-3),
-  recorded-by, recorded-at.
-- **Refund**: invoice (required), amount (`Decimal`, 2dp, positive), method
-  (required), date (required), reference (required, unique), reason
-  (required free text), processed-by, processed-at.
-- **Currency**: amounts are stored as `Decimal` in the hospital's billing
-  currency. The currency itself is not stated in the Master Plan and is
-  OQ-008-1 (expected: PKR — to be confirmed, not assumed).
+- **Payment**: invoice (required), amount (`Decimal`, 2dp, positive, PKR),
+  method (required; Cash / Card / Bank Transfer / Easypaisa / JazzCash,
+  B-04), transaction reference (required for non-cash, B-04), date
+  (required; not in the future, at most 7 days in the past with a reason,
+  B-10), receipt reference (system-generated `RCPT-YYYY-NNNNNN`, unique,
+  B-02), recorded-by, recorded-at.
+- **Refund**: invoice (required), amount (`Decimal`, 2dp, must equal the
+  full paid amount in v1, B-07), method (required, B-04 values), date
+  (required), reference (required, unique), reason (required free text),
+  processed-by (Admin only), processed-at.
+- **Currency**: PKR only, fixed (B-03). Amounts are stored as `Decimal`
+  PKR; no currency field or conversion in v1.
 
 ## Assumptions
 
@@ -462,10 +493,43 @@ approver is genuinely undecided and is an Open Question, not a decision.
 
 ## Decisions
 
-No decisions were delegated for this spec and none are taken here. The
-rules below are **inherited, not re-decided** — they come from the Master
-Plan, the constitution, ADR-001, or Spec 001, and changing one requires a
-change to its source, not to this spec.
+Approved by the owner 2026-12-16 ("approve as proposed"), resolving
+OQ-008-2–OQ-008-13:
+
+- **B-01 — Invoice number** (OQ-008-2): `INV-YYYY-NNNNNN`, system-generated,
+  sequence resets yearly.
+- **B-02 — Receipt reference and content** (OQ-008-3): system-generated
+  `RCPT-YYYY-NNNNNN`; the receipt shows invoice number, line items,
+  payments, and outstanding balance.
+- **B-03 — Currency** (OQ-008-4): PKR only, fixed; no currency field or
+  conversion in v1.
+- **B-04 — Payment methods** (OQ-008-5): Cash, Card, Bank Transfer,
+  Easypaisa, JazzCash, recorded manually at the counter; a transaction
+  reference is required for non-cash methods. Online gateways are M9
+  (Spec 010), not M8.
+- **B-05 — Discounts** (OQ-008-6): invoice-level, fixed amount or
+  percentage; Billing may apply up to 10% of the subtotal, above 10% is
+  Admin-only; a reason and the authorising user are always recorded.
+- **B-06 — Tax** (OQ-008-7): no tax in v1; the tax total field stays 0.
+- **B-07 — Refunds** (OQ-008-8): Admin-only, full-amount only in v1,
+  moving the invoice to Refunded; partial refunds are refused.
+- **B-08 — Separation of duties** (OQ-008-9): one Billing/Cashier role in
+  v1; the same user may create an invoice and record its payments; the
+  audit trail provides the separation.
+- **B-09 — Standalone invoices** (OQ-008-10): not allowed; every invoice
+  must link to an appointment or an encounter.
+- **B-10 — Backdated payments** (OQ-008-11): allowed up to 7 days in the
+  past with a recorded reason; future dates are rejected.
+- **B-11 — Zero-total invoices** (OQ-008-12): allowed; created in state
+  Paid with balance 0.
+- **B-12 — Service prices and billing lookup** (OQ-008-13): Admin sets
+  service prices via a new price field on the M2 service catalog; invoices
+  snapshot the price at creation. Billing gets a narrow patient lookup by
+  MRN returning name + MRN and linked appointment/encounter ids and dates
+  only.
+
+Inherited rules (not re-decided here — changing one requires a change to
+its source):
 
 - **Inherited — decimal-safe money (Master Plan §9.1)**: use decimal-safe
   numeric types for money; do not use floating-point arithmetic for
@@ -482,79 +546,22 @@ change to its source, not to this spec.
   feature.
 - **Inherited — patient privacy (Spec 001 D-06/D-07/D-12)**: CNIC /
   B-Form encrypted, Receptionist/Admin only, never searchable; Billing
-  has no patient search in v1 and sees name + MRN only via a linked
-  record.
-
-Everything else about billing is an Open Question below.
+  has no general patient search and sees name + MRN only (plus the narrow
+  B-12 lookup).
 
 ## Open Questions
 
-These are genuinely undecided. They must be answered by the owner (with
-hospital/discovery input where noted) before or at approval; this spec
-does not guess them.
-
-- **OQ-008-1 — RESOLVED 2026-11-22: billing is in scope as its own module
-  (M8).** The owner decided Prescription, Billing and Online Payments are
-  each separate modules. The old Phase 6 "choose lab OR billing OR
-  prescription" pick no longer applies. (Number kept so later OQ
-  references do not shift.)
-- **OQ-008-2 — Invoice number format.** Required to be unique and
-  system-generated (FR-004); the format itself is undecided. Suggested
-  pattern mirroring the MRN: `INV-YYYY-NNNNNN` — to be confirmed, not
-  assumed.
-- **OQ-008-3 — Receipt reference format and receipt content.** Each
-  payment needs a receipt reference (FR-005); whether it is
-  system-generated sequential, entered by the cashier, or both, and what a
-  printed/displayed receipt shows (invoice number, line items, payments,
-  balance, hospital name?) is undecided.
-- **OQ-008-4 — Currency.** Expected to be PKR (hospital in Pakistan) —
-  to be confirmed. Amounts need a currency recorded with them if anything
-  other than a single fixed currency is ever possible.
-- **OQ-008-5 — Payment methods accepted.** Which methods exist (Cash?
-  Card? Bank transfer? Mobile wallet?) and whether each needs extra
-  fields (e.g. card/bank reference). Cash at the counter is the only
-  method the Master Plan clearly implies; the rest need the owner's call.
-- **OQ-008-6 — Discount rules.** Is any discount offered (e.g. staff,
-  hardship, package)? Who authorises it, is it a percentage or a fixed
-  amount, and is it applied per line or per invoice? No discount may be
-  implemented until this is defined (FR-003).
-- **OQ-008-7 — Tax rules.** Is any tax applied to invoices, at what rate,
-  and is it included in or added to the price? No tax may be implemented
-  until this is defined (FR-003).
-- **OQ-008-8 — Refund approver and partial refunds.** Who approves a
-  refund (recommended: Admin-only, per separation of duties §5.2 — to be
-  confirmed)? Is a partial refund possible, and if so what state does the
-  invoice end in? Full refund → Refunded is specified; anything partial
-  is not.
-- **OQ-008-9 — Separation of duties inside Billing.** Should the person
-  who creates an invoice be a different person from the one who records
-  its payments (Master Plan §5.2)? In v1 the spec treats Billing/Cashier
-  as one role; splitting it needs the owner's call.
-- **OQ-008-10 — Standalone invoices.** Must every invoice link to an
-  appointment or encounter, or may Billing raise an invoice with no
-  encounter (e.g. a direct charge)? The appointment/encounter link is
-  optional in this spec's data fields pending this answer.
-- **OQ-008-11 — Backdated payments.** May a cashier record a payment
-  dated before today (e.g. yesterday's cash entered this morning), or
-  must the payment date always be today? Future dates are rejected
-  (FR-013); past dates are undecided.
-- **OQ-008-12 — Zero-total invoices.** This spec treats a zero-total
-  invoice as Paid with balance 0 (Edge Cases). If the owner instead wants
-  zero-total invoices refused, or free services handled differently, that
-  changes FR-006.
-- **OQ-008-13 — Who sets service prices and how often may they change?**
-  Prices come from the M02 service catalog; who may change a price, and
-  whether a price change needs approval or an effective date, belongs to
-  the hospital-setup spec — but billing depends on the answer, because it
-  fixes which price an invoice snapshots.
+All resolved. OQ-008-1 was resolved 2026-11-22 (billing is its own module
+M8); OQ-008-2–OQ-008-13 were resolved 2026-12-16 as B-01–B-12 above.
 
 ## Deferred (not decided here)
 
 - **Insurance claims and real payment settlement**: out of scope per
-  Master Plan §4.3 unless explicitly approved.
-- **Discount/tax calculation**: deferred until OQ-008-6 / OQ-008-7 are
-  answered; the fields exist in the data model at 0 in v1.
-- **Partial refunds**: deferred until OQ-008-8 is answered.
+  Master Plan §4.3 unless explicitly approved. Online gateways are M9
+  (Spec 010).
+- **Tax calculation**: none in v1 (B-06); adding tax needs a spec amendment.
+- **Partial refunds**: refused in v1 (B-07); supporting them needs a spec
+  amendment.
 - **Master Plan §§19–23 missing**: the Master Plan body ends at §18.1;
   §§19–23 (deployment, risk register, governance/decision log,
   acceptance, open decisions) are listed in the contents but absent from
