@@ -4,19 +4,18 @@
 
 **Input**: Feature specification from `./spec.md`
 
-**Status**: Draft — **committed module M8, NOT APPROVED, DO NOT IMPLEMENT
-YET.** Billing is its own separate module (owner decision 2026-11-22).
-This plan describes how the spec *would* be implemented once the owner
-answers the spec's Open Questions (OQ-008-2–OQ-008-13) and approves the
-spec. No implementation work may start before then.
+**Status**: Spec APPROVED 2026-12-16 (decisions B-01–B-12 resolving
+OQ-008-2–OQ-008-13). Billing is its own separate module (owner decision
+2026-11-22). This plan is converged with the approved spec in M8-T01;
+M8-T02 finalises tasks.md before backend work (M8-T03).
 
 ## Summary
 
 Build billing and payments (Master Plan §4.2 P1 Candidate, §6 M09, §7
 WF-04, §8 FR-016/FR-017): Billing staff create invoices with line items
 from approved services in the service catalog, the system computes
-subtotal/total with decimal-safe arithmetic (no discount/tax rule is
-defined in v1, so total = subtotal), cashiers record payments as records
+subtotal/discount/total with decimal-safe arithmetic in PKR (invoice-level
+discounts per B-05, no tax per B-06), cashiers record payments as records
 separate from the invoice, and the outstanding balance and invoice state
 (Unpaid / Partially paid / Paid / Voided / Refunded) update in the same
 database transaction as each payment. Overpayment is rejected by the
@@ -68,14 +67,14 @@ thousands of invoices in demo data
 
 | Principle | Check for this feature |
 |---|---|
-| I. Requirements-first | Spec is a DRAFT, committed module M8; implementation is blocked until the owner answers OQ-008-2–OQ-008-13 and approves the spec. No implementation on this plan alone. GATE NOT YET PASSED. |
+| I. Requirements-first | Spec APPROVED 2026-12-16 (B-01–B-12). GATE PASSED; M8-T02 writes tasks.md before code. |
 | II. Modular architecture | `billing` Django app, separate frontend pages/components, money/state rules in services — not duplicated in views/serializers. PASS by design. |
 | III. Security/privacy by design | Auth required; RBAC backend-enforced; least privilege (Billing sees name + MRN only, no CNIC, no clinical notes); synthetic data only; no secrets in code; no patient data in logs. PASS by design. |
 | IV. Data integrity | PostgreSQL, `Decimal`/`NUMERIC` for all money, invoice-number and receipt-reference unique constraints, balance + state updated in the same transaction as each payment, migrations version-controlled, no hard delete. PASS by design. |
 | V. Test-first | Overpayment, decimal-arithmetic, state-transition, and permission tests are specified before implementation. PASS by design. |
 | VI. Consistent/accessible UX | shadcn/ui components, labelled forms, field-level errors, keyboard-operable, visible focus, status not by colour alone. PASS by design. |
 | VII. Documentation/traceability | Spec → plan → tasks → tests traceable; API contract documented; every financial change auditable. PASS by design. |
-| VIII. Scope discipline | Invoices/payments/void/refund only. No settlement, banking, insurance, discount/tax rules, or price-setting. PASS. |
+| VIII. Scope discipline | Invoices/payments/discounts/void/refund only. No settlement, banking, insurance, or tax; prices Admin-set in catalog (B-12). PASS. |
 
 ## Project Structure
 
@@ -83,9 +82,9 @@ thousands of invoices in demo data
 
 ```text
 specs/008-billing/
-├── spec.md              # Feature specification (DRAFT candidate — not approved)
-└── plan.md              # This file
-└── tasks.md             # Phase 2 output (NOT created yet — only after spec approval)
+├── spec.md              # Feature specification (APPROVED 2026-12-16, B-01–B-12)
+├── plan.md              # This file (converged M8-T01)
+└── tasks.md             # M8-T02 output (not created yet)
 ```
 
 ### Source Code (repository root)
@@ -128,26 +127,26 @@ them). Do not create every app in Master Plan §10.4 at initialisation.
 ## Data model sketch
 
 No separate `data-model.md` is written for this spec: the entities below
-are the full sketch, and migrations may be generated from it once the spec
-is approved and the scaffold exists. (OQ-008-1–OQ-008-13 must be answered
-first where they affect a field: invoice-number format OQ-008-2, receipt
-format OQ-008-3, currency OQ-008-4, payment-method values OQ-008-5,
-refund approver OQ-008-8.)
+are the full sketch, converged with approved decisions B-01–B-12
+(2026-12-16). Amounts are PKR (B-03). The M2 service catalog gains an
+Admin-only price field (B-12) as part of M8 backend work.
 
 ### Invoice
 
 | Field | Type | Notes |
 |---|---|---|
 | id | UUID (PK) | Stable internal key; never exposed as the invoice identifier |
-| invoice_number | String, unique, indexed | System-generated server-side only; format OQ-008-2 |
+| invoice_number | String, unique, indexed | System-generated `INV-YYYY-NNNNNN`, yearly-reset sequence (B-01) |
 | patient | FK → Patient | The patient billed, by MRN; Billing sees name + MRN only |
-| appointment | FK → Appointment, nullable | Originating appointment, if any (OQ-008-10) |
-| encounter | FK → Encounter, nullable | Originating encounter, if any (OQ-008-10) |
-| status | Enum: Unpaid / Partially paid / Paid / Voided / Refunded | Explicit enum; transitions enforced in the service layer and by a DB check constraint where practical |
-| subtotal | Decimal(12, 2) | Exact sum of line totals |
-| discount_total | Decimal(12, 2) | Always 0 in v1 — no discount rule defined |
-| tax_total | Decimal(12, 2) | Always 0 in v1 — no tax rule defined |
-| total | Decimal(12, 2) | = subtotal in v1 |
+| appointment | FK → Appointment, nullable | Originating appointment; at least one of appointment/encounter required (B-09) |
+| encounter | FK → Encounter, nullable | Originating encounter; at least one of appointment/encounter required (B-09) |
+| status | Enum: Unpaid / Partially paid / Paid / Voided / Refunded | Explicit enum; transitions enforced in the service layer and by a DB check constraint where practical; zero-total invoices start Paid (B-11) |
+| subtotal | Decimal(12, 2) | Exact sum of line totals (PKR) |
+| discount_type / discount_value | Enum (fixed/percentage) + Decimal, nullable | Invoice-level discount (B-05) |
+| discount_total | Decimal(12, 2) | Computed from type/value; Billing ≤10% of subtotal, above Admin-only |
+| discount_reason / discount_authorised_by | Text + FK → User, nullable | Required when a discount is applied (B-05) |
+| tax_total | Decimal(12, 2) | Always 0 in v1 (B-06) |
+| total | Decimal(12, 2) | = subtotal − discount_total |
 | balance | Decimal(12, 2) | total − sum(payments); maintained in the same transaction as each payment; never negative |
 | created_by | FK → User | Who created the invoice |
 | created_at | DateTime (UTC) | Displayed in Asia/Karachi |
@@ -180,9 +179,11 @@ go through void-and-reissue or refund, never an edit.
 | id | UUID (PK) | — |
 | invoice | FK → Invoice | — |
 | amount | Decimal(12, 2) | Positive; must not exceed the invoice's outstanding balance at the time of recording |
-| method | Enum | Allowed values OQ-008-5 (expected: Cash at minimum) |
-| date | Date | Not in the future (Asia/Karachi); backdating OQ-008-11 |
-| receipt_reference | String, unique, indexed | Required; format OQ-008-3 |
+| method | Enum | Cash / Card / Bank Transfer / Easypaisa / JazzCash (B-04) |
+| reference | String, nullable | Transaction reference; required for non-cash methods (B-04) |
+| date | Date | Not in the future; at most 7 days in the past with backdate_reason (B-10) |
+| backdate_reason | Text, nullable | Required when date is before today (B-10) |
+| receipt_reference | String, unique, indexed | System-generated `RCPT-YYYY-NNNNNN` (B-02) |
 | recorded_by | FK → User | Who recorded the payment |
 | recorded_at | DateTime (UTC) | Displayed in Asia/Karachi |
 
@@ -196,12 +197,12 @@ that transaction so two concurrent payments cannot together overpay.
 |---|---|---|
 | id | UUID (PK) | — |
 | invoice | FK → Invoice | Must be Paid at the time of the refund |
-| amount | Decimal(12, 2) | Positive; full refund in v1 (partial refunds OQ-008-8) |
-| method | Enum | Same allowed values as Payment (OQ-008-5) |
+| amount | Decimal(12, 2) | Must equal the full paid amount in v1; partial refunds refused (B-07) |
+| method | Enum | Same allowed values as Payment (B-04) |
 | date | Date | Not in the future |
 | reference | String, unique | Required |
 | reason | Text, required | Why the refund was made |
-| processed_by | FK → User | Approver per OQ-008-8 |
+| processed_by | FK → User | Admin only (B-07) |
 | processed_at | DateTime (UTC) | Displayed in Asia/Karachi |
 
 Rule: a full refund moves the invoice to Refunded. The invoice, its line
@@ -217,7 +218,8 @@ items, and its payments remain visible — nothing is deleted.
 | `POST /api/billing/invoices/{id}/payments/` | Record a payment (Billing/Admin). Returns 201, or 400/422 when the amount exceeds the balance or a field is invalid. Updates balance + state in the same transaction. |
 | `GET /api/billing/invoices/{id}/payments/` | Payment history for the invoice. |
 | `POST /api/billing/invoices/{id}/void/` | Void an Unpaid invoice with a written reason (Billing/Admin). |
-| `POST /api/billing/invoices/{id}/refund/` | Refund a Paid invoice with amount, method, date, reference, reason (approver per OQ-008-8). |
+| `POST /api/billing/invoices/{id}/refund/` | Refund a Paid invoice in full with method, date, reference, reason (Admin only, B-07). |
+| `GET /api/billing/lookup/?mrn=` | Narrow billing-context lookup (Billing/Admin): name + MRN and linked appointment/encounter ids/dates only (B-12). |
 
 All endpoints require authentication; all mutations require the role in
 the spec's permissions table; validation errors return structured
@@ -272,18 +274,14 @@ as binary floats.
   billing response), audit events recorded.
 
 Tests are written first (Constitution Principle V) and must fail before
-implementation. No tests are written until the spec is approved — writing
-them now would test undecided rules (OQ-008-1–OQ-008-13).
+implementation. The spec is approved (B-01–B-12), so the rules under test
+are decided; M8-T02 sequences the work in tasks.md.
 
 ## Risks for this feature
 
-- **Not approved** — the spec is a draft awaiting the owner's approval.
-  Mitigation: no code is written before it.
-- **Financial rules need discovery (Master Plan §4.2, §6 M09)** —
-  currency, payment methods, discount, tax, refund approver, and receipt
-  format are all open (OQ-008-2–OQ-008-8). Mitigation: the spec makes
-  each one an explicit question with a stated default (total = subtotal
-  in v1); implementation is blocked until they are answered.
+- **Financial rules** — resolved 2026-12-16 as B-01–B-12 (PKR, methods,
+  discounts, no tax, Admin-only full refunds, generated references).
+  Mitigation: tests encode each decision; changes need a spec amendment.
 - **Money arithmetic** — a float anywhere in the path silently corrupts
   totals. Mitigation: `Decimal`/`NUMERIC` end to end, decimal strings in
   JSON, and a dedicated test with float-exposing amounts.
