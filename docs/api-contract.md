@@ -400,7 +400,7 @@ Audit events (FR-020): `lab.request_create`, `lab.status_change`, `lab.result_en
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `GET /api/invoices/` | Billing, Admin | `?patient=&status=&date_from=&date_to=&page=` | Paginated: `{ id, invoice_number, patient, encounter, currency, subtotal, discount_total, tax_total, total, amount_paid, balance, status, issued_at }`. All money fields are decimal strings (e.g. `"1500.00"`), never floats. |
+| `GET /api/invoices/` | Billing, Admin | `?patient=&status=&date_from=&date_to=&page=` | Paginated: `{ id, invoice_number, patient, encounter, currency, subtotal, discount_total, tax_total, total, amount_paid, balance, status, created_at }`. All money fields are decimal strings (e.g. `"1500.00"`), never floats. |
 | `POST /api/invoices/` | Billing, Admin | `{ patient, appointment?, encounter?, lines: [{ service, quantity }], discount?: { type, value, reason } }` | `201` Invoice object with `INV-YYYY-NNNNNN` number (B-01). At least one of appointment/encounter required (B-09); unit prices snapshotted from the Admin-set catalog price (B-12); discount authorisation per B-05; tax always 0 (B-06); PKR (B-03). Totals computed server-side with Decimal; client-supplied totals/prices are ignored. |
 | `GET /api/invoices/{id}/` | Billing, Admin | — | `200` Invoice object with `lines: [...]`. |
 | `POST /api/invoices/{id}/void/` | Billing (Unpaid only), Admin | `{ "reason": "..." }` | `200` Invoice (Voided). Audited; never a delete. |
@@ -408,13 +408,26 @@ Audit events (FR-020): `lab.request_create`, `lab.status_change`, `lab.result_en
 | `GET /api/payments/` | Billing, Admin | `?invoice=&method=&date_from=&date_to=&page=` | Paginated payments. |
 | `POST /api/payments/` | Billing, Admin | `{ invoice, amount, method, reference?, date, backdate_reason? }` | `201` Payment object with system-generated `RCPT-YYYY-NNNNNN` receipt reference (B-02). Rejected (`400`) if `amount <= 0`, if it would overpay the invoice, if a non-cash method lacks a reference (B-04), or if the date is future / >7 days past / backdated without reason (B-10). Invoice `amount_paid`, `balance`, and `status` update in the same transaction. |
 | `GET /api/payments/{id}/` | Billing, Admin | — | `200` Payment object. |
-| `POST /api/payments/{id}/void/` | Admin | `{ "reason": "..." }` | `200` Payment (Voided). Audited; invoice balances recompute in the same transaction. |
 
 Offline/manual payment recording only (B-04). Online payment collection
 is §12a below (Spec 010, module M9). `method` values: Cash / Card / Bank
-Transfer / Easypaisa / JazzCash. Currency: PKR only (B-03). Billing's
-narrow patient lookup (B-12) is finalised in M8-T02 alongside the exact
-route shapes.
+Transfer / Easypaisa / JazzCash. Currency: PKR only (B-03), serialised
+as a constant for display; no currency field is stored. Route shapes
+finalised in M8-T02: flat `/api/invoices/` + `/api/payments/` (no
+`/api/billing/` prefix), no `PUT`/`PATCH`/`DELETE` (405), and no
+payment-void endpoint — Spec 008 corrections are invoice void (Unpaid)
+and Admin refund (Paid) only. Billing's narrow patient lookup (B-12) is
+`GET /api/invoices/lookup/?mrn=` (Billing/Admin): exact MRN match only,
+returns `{ patient: { id, mrn, full_name }, appointments: [{ id, date,
+status }], encounters: [{ id, date, status }] }` — no CNIC, no clinical
+content, no free-text search; unknown MRN is a generic `404`; every
+lookup is audited (`invoice.lookup`). Denied roles (Doctor,
+Receptionist, Nurse, Lab Technician, Pharmacist) get a generic `403`
+on every billing endpoint with no record leak; unauthenticated `401`.
+Audit events: `invoice.create`, `invoice.void`, `invoice.refund`,
+`payment.create`, `invoice.lookup`, `invoice.repointed` — metadata
+carries ids, invoice/receipt numbers, MRN, status, and amounts as
+decimal strings only, never reason text or transaction references.
 
 ## 12a. `/api/online-payments/` — Online Payments **[M9]** (Spec 010, draft)
 

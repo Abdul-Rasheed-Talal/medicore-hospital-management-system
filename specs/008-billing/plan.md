@@ -1,13 +1,15 @@
 # Implementation Plan: Billing and Payments (008)
 
-**Branch**: `docs/medicore-all-specs` | **Date**: 2026-11-22 | **Spec**: [spec.md](./spec.md)
+**Branch**: `docs/m8-t02-billing-plan` | **Date**: 2026-12-16 | **Spec**: [spec.md](./spec.md)
 
 **Input**: Feature specification from `./spec.md`
 
 **Status**: Spec APPROVED 2026-12-16 (decisions B-01–B-12 resolving
 OQ-008-2–OQ-008-13). Billing is its own separate module (owner decision
-2026-11-22). This plan is converged with the approved spec in M8-T01;
-M8-T02 finalises tasks.md before backend work (M8-T03).
+2026-11-22). Converged with the approved spec in M8-T01 and with the
+implemented codebase in M8-T02 (flat `backend/billing/` app, flat
+`/api/invoices/` + `/api/payments/` routes, `lib/billing.ts`,
+`/invoices` pages — mirroring M6/M7). tasks.md sequences T03–T06.
 
 ## Summary
 
@@ -24,7 +26,9 @@ financial record is hard-deleted.
 
 Technical approach: modular monolith — React + TypeScript + Vite +
 Tailwind + shadcn/ui frontend, Django + DRF + PostgreSQL backend,
-`billing` Django app, REST API under `/api/billing/`, money as Python
+`billing` Django app, flat REST API under `/api/invoices/` and
+`/api/payments/` (consistent with `/api/lab-requests/`,
+`/api/prescriptions/`), money as Python
 `Decimal` / PostgreSQL `NUMERIC`, invoice state as an explicit enum with
 enforced transitions, audit events for create/payment/void/refund. Stack
 is ACCEPTED (ADR-001, owner approval 2026-11-22); session auth is the
@@ -83,46 +87,48 @@ thousands of invoices in demo data
 ```text
 specs/008-billing/
 ├── spec.md              # Feature specification (APPROVED 2026-12-16, B-01–B-12)
-├── plan.md              # This file (converged M8-T01)
-└── tasks.md             # M8-T02 output (not created yet)
+├── plan.md              # This file (converged M8-T01, codebase-converged M8-T02)
+└── tasks.md             # M8-T02 output: T03 backend, T04 frontend, T05 tests, T06 review
 ```
 
 ### Source Code (repository root)
 
 ```text
 backend/
-├── config/              # Django settings (env-based), urls
-├── apps/
-│   ├── accounts/        # Users, roles, permissions (prerequisite, M01)
-│   ├── organization/    # Departments, staff, service catalog (prerequisite, M02)
-│   ├── patients/        # Patient identity (prerequisite, M03 — Spec 001)
-│   ├── appointments/    # Appointments (prerequisite, M04)
-│   ├── encounters/      # Encounters (prerequisite, M05)
-│   ├── billing/         # Invoices, line items, payments, refunds
-│   │   ├── models.py
-│   │   ├── serializers.py
-│   │   ├── services.py  # Invoice totals, payment application, void/refund
-│   │   ├── views.py     # DRF viewsets, permission-checked
-│   │   ├── urls.py
-│   │   └── tests/
-│   └── audit/           # Audit events (shared)
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/      # InvoiceForm, PaymentForm, InvoiceDetail, BalanceSummary
-│   ├── pages/           # Billing list, invoice detail, record payment
-│   ├── services/        # API client for /api/billing/
+├── medicore/            # Django settings (env-based), urls (flat /api/ includes)
+├── accounts/            # Users, roles, permissions (M1)
+├── organization/        # Departments, staff, service catalog + B-12 price (M2, price added M8-T03)
+├── patients/            # Patient identity + merge (M3 — Spec 001)
+├── appointments/        # Appointments (M4)
+├── encounters/          # Encounters (M5)
+├── laboratory/          # Lab requests/results (M6)
+├── prescriptions/       # Prescriptions (M7)
+├── billing/             # Invoices, line items, payments, refunds (M8-T03)
+│   ├── apps.py
+│   ├── models.py        # Invoice, InvoiceLineItem, Payment, Refund, BillingSequence
+│   ├── permissions.py   # Billing/Admin gate, refund Admin-only, 403 no-leak
+│   ├── serializers.py   # Decimal strings, patient id/MRN/name only
+│   ├── services.py      # Totals, discount authorisation, numbering, payment/void/refund, merge re-pointing
+│   ├── views.py         # DRF viewsets, permission-checked
+│   ├── urls.py          # /api/invoices/, /api/payments/, lookup action
+│   ├── migrations/
 │   └── tests/
-└── tests/               # Playwright E2E
+└── audit/               # Audit events (shared)
+
+frontend/src/
+├── lib/billing.ts       # Typed client, role gate, PKR formatting (M8-T04)
+├── pages/InvoicesPage.tsx        # /invoices — list, MRN lookup, create
+├── pages/InvoiceDetailPage.tsx   # /invoices/:id — lines, payments, history, receipt view
+└── App.tsx / components/Layout.tsx  # Routes + Billing/Admin nav entry
 ```
 
-**Structure Decision**: Modular monolith, monorepo `frontend/` + `backend/` +
-`docs/`. Backend apps are created only when their scope is approved —
-`accounts`, `organization` (service catalog), `patients`,
-`appointments`, and `encounters` are prerequisites for this feature and
-must land first (or alongside it, with this feature's tests depending on
-them). Do not create every app in Master Plan §10.4 at initialisation.
+**Structure Decision**: Modular monolith, monorepo `frontend/` +
+`backend/` + `docs/`, flat backend apps (no `apps/` package) as
+implemented in M1–M7. All prerequisites exist on main `e3bdd5d`:
+accounts, organization (service catalog), patients, appointments,
+encounters, laboratory, prescriptions, audit. M8 adds only
+`backend/billing/`, the B-12 `Service.price` field, and the frontend
+billing client/pages.
 
 ## Data model sketch
 
@@ -208,23 +214,67 @@ that transaction so two concurrent payments cannot together overpay.
 Rule: a full refund moves the invoice to Refunded. The invoice, its line
 items, and its payments remain visible — nothing is deleted.
 
-## API groups (contract to be finalised at implementation; fields and rules are decided)
+### BillingSequence (numbering, B-01/B-02)
+
+| Field | Type | Notes |
+|---|---|---|
+| kind | Enum: invoice / receipt | One counter per document kind |
+| year | Integer | Asia/Karachi calendar year; sequence resets yearly |
+| last_value | Positive integer | Last allocated number |
+
+Unique together `(kind, year)`. Numbers are allocated inside the
+invoice-creation / payment-recording transaction with
+`select_for_update` on the counter row, formatted
+`INV-YYYY-NNNNNN` / `RCPT-YYYY-NNNNNN`. On SQLite (dev/E2E)
+`select_for_update` is a no-op, so allocation retries on the
+unique-constraint `IntegrityError` on `invoice_number` /
+`receipt_reference`; PostgreSQL row locking makes collisions
+impossible there. Numbers are never reused, including for voided
+invoices.
+
+### Service catalog price (B-12)
+
+`organization.Service` gains `price DecimalField(12, 2)` default
+`0.00` (migration in M8-T03). Writable by Admin only via the existing
+`IsAdminOrReadOnly` organisation permission; readable by
+authenticated roles so Billing can build invoices. Invoice line items
+snapshot the price at creation (FR-002/FR-016); a price of 0 is valid
+(free service, B-11 zero-total path). Inactive services cannot be
+invoiced.
+
+### Patient merge re-pointing
+
+`repoint_invoices_for_merge(*, user, kept, losing)` in
+`billing/services.py`, called from `patients.services.merge_patients`
+inside the merge transaction (prescriptions pattern): invoices in all
+statuses re-point to the surviving patient, appointment/encounter FKs
+unchanged, payments/refunds follow their invoice, one
+`invoice.repointed` audit event per invoice, never refuses the merge.
+
+## API groups (flat routes, converged M8-T02; contract in docs/api-contract.md §12)
 
 | Group | Operations |
 |---|---|
-| `POST /api/billing/invoices/` | Create an invoice from approved services (Billing/Admin). Returns 201 with invoice number, lines, subtotal, total, state Unpaid. |
-| `GET /api/billing/invoices/?status=&patient=&page=` | List invoices, paginated, role-filtered; Billing sees billing data only. |
-| `GET /api/billing/invoices/{id}/` | Invoice detail: line items, payments, balance, state-change history. |
-| `POST /api/billing/invoices/{id}/payments/` | Record a payment (Billing/Admin). Returns 201, or 400/422 when the amount exceeds the balance or a field is invalid. Updates balance + state in the same transaction. |
-| `GET /api/billing/invoices/{id}/payments/` | Payment history for the invoice. |
-| `POST /api/billing/invoices/{id}/void/` | Void an Unpaid invoice with a written reason (Billing/Admin). |
-| `POST /api/billing/invoices/{id}/refund/` | Refund a Paid invoice in full with method, date, reference, reason (Admin only, B-07). |
-| `GET /api/billing/lookup/?mrn=` | Narrow billing-context lookup (Billing/Admin): name + MRN and linked appointment/encounter ids/dates only (B-12). |
+| `GET /api/invoices/lookup/?mrn=` | Narrow billing-context lookup (Billing/Admin, B-12): exact MRN only, returns patient id/MRN/name plus linked appointment/encounter ids, dates, statuses. No CNIC, no clinical content, no free-text search. Unknown MRN → generic 404. Audited (`invoice.lookup`). |
+| `POST /api/invoices/` | Create an invoice from approved services (Billing/Admin). At least one of appointment/encounter required (B-09); prices snapshotted (B-12); discount authorisation B-05; 201 with `INV-YYYY-NNNNNN` (B-01), state Unpaid (Paid if zero total, B-11). |
+| `GET /api/invoices/?status=&patient=&page=` | List invoices, paginated, newest first; Billing/Admin only. |
+| `GET /api/invoices/{id}/` | Invoice detail: line items, payments, refund if any, balance, state-change history (from audit events). |
+| `POST /api/invoices/{id}/void/` | Void an Unpaid invoice with a written reason (Billing/Admin). |
+| `POST /api/invoices/{id}/refund/` | Refund a Paid invoice in full: method, date, reference, reason (Admin only, B-07). Partial amounts refused. |
+| `POST /api/payments/` | Record a payment `{ invoice, amount, method, reference?, date, backdate_reason? }` (Billing/Admin). 201 with `RCPT-YYYY-NNNNNN` (B-02); overpayment, non-cash without reference, future/>7-day-backdated dates rejected (B-04/B-10). Balance + status update in the same transaction. |
+| `GET /api/payments/?invoice=&method=&page=` | List payments, paginated; Billing/Admin only. |
+| `GET /api/payments/{id}/` | Payment detail. Receipt (B-02) is a frontend view over invoice detail + payment; no receipt endpoint. |
 
-All endpoints require authentication; all mutations require the role in
-the spec's permissions table; validation errors return structured
-field-level errors. Money is serialised as decimal strings in JSON, never
-as binary floats.
+No `PUT`/`PATCH`/`DELETE` on any billing endpoint (405): invoices,
+line items, payments, and refunds are never edited or hard-deleted
+(FR-009/FR-010). There is deliberately no payment-void endpoint —
+Spec 008 corrections are invoice void (Unpaid) and Admin refund
+(Paid) only. All endpoints require authentication; denied roles get
+a generic 403 revealing nothing about the record; validation errors
+return structured field-level errors. Money is serialised as decimal
+strings in JSON, never as binary floats. Currency is fixed PKR
+(B-03); responses may carry a constant `"currency": "PKR"` for
+display, with no currency field stored.
 
 ## Security approach
 
@@ -242,7 +292,16 @@ as binary floats.
   `NUMERIC`, JSON decimal strings. No `float` anywhere in the money path
   (Master Plan §9.1). A lint/test guard should fail the build if a float
   enters the billing calculation path.
-- Audit events for invoice create / payment / void / refund.
+- Discount authorisation is enforced in the service layer on the
+  computed discount total: Billing ≤10% of subtotal, above Admin-only,
+  reason + authorising user always recorded (B-05). The 10% comparison
+  uses exact Decimal arithmetic, so a fixed discount is capped
+  identically to a percentage one.
+- Audit events `invoice.create`, `invoice.void`, `invoice.refund`,
+  `payment.create`, `invoice.lookup`, `invoice.repointed`, written in
+  the same transaction as each mutation. Metadata: ids,
+  invoice/receipt numbers, MRN, status, amounts as decimal strings —
+  never reason text, transaction references, or clinical content.
 - No patient or financial data in logs, URLs (beyond the invoice number
   in a path), or error messages beyond what the caller's role may see.
 - Rate-limit login; throttle payment endpoints against abuse.
