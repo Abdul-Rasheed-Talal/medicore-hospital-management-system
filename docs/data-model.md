@@ -436,61 +436,90 @@ Rules: entering a result completes the request (L-10); a further result on a Com
 
 Rules: append-only. A wrong test name is not correctable — a wrong test is handled by cancelling the request and creating a new one (L-08).
 
-### 3.14 Invoice (`billing`) — M8
+### 3.14 Invoice (`billing`) — M8 (implemented M8-T03, Spec 008 B-01–B-12)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
-| invoice_number | varchar(50), unique, indexed | System | Human identifier; format decided by the billing spec (see OQ-9) |
-| patient | FK → Patient | Yes | |
-| encounter | FK → Encounter, nullable | — | Link where the charges arise from a visit |
-| currency | varchar(3) | — | Fixed value for v1 (see OQ-10); stored explicitly per Master Plan §11.1 |
-| subtotal | decimal(12,2) | System | Sum of line amounts; computed, never hand-entered |
-| discount_total | decimal(12,2) | — | Default 0.00; discounts/taxes only if defined by the billing spec |
-| tax_total | decimal(12,2) | — | Default 0.00; only if defined |
-| total | decimal(12,2) | System | subtotal − discount + tax; Decimal arithmetic only |
-| amount_paid | decimal(12,2) | System | Sum of payments; computed, never hand-entered |
-| balance | decimal(12,2) | System | total − amount_paid; computed |
-| status | enum: Unpaid / Partially paid / Paid / Voided / Refunded | — | Default Unpaid; derived from balance except Voided/Refunded, which are explicit audited states |
-| issued_at | datetime (UTC), nullable | — | When the invoice was issued |
+| invoice_number | varchar(20), unique, indexed | System | `INV-YYYY-NNNNNN`, yearly-reset BillingSequence (B-01); never reused |
+| patient | FK → Patient | Yes | Billing sees id/MRN/name only (FR-012); re-pointed on merge |
+| appointment | FK → Appointment, nullable | — | At least one of appointment/encounter required (B-09, DB check) |
+| encounter | FK → Encounter, nullable | — | At least one of appointment/encounter required (B-09, DB check) |
+| subtotal | decimal(12,2) | System | Exact sum of line totals; Decimal only |
+| discount_type / discount_value | enum fixed/percentage + decimal(12,2), nullable | — | Invoice-level discount as entered (B-05) |
+| discount_total | decimal(12,2) | System | Computed; Billing ≤10% of subtotal, above Admin-only (B-05) |
+| discount_reason / discount_authorised_by | text + FK → User, nullable | — | Required when a discount is applied (B-05); reason never in audit metadata |
+| tax_total | decimal(12,2) | System | Always 0 in v1 (B-06) |
+| total | decimal(12,2) | System | subtotal − discount_total |
+| balance | decimal(12,2) | System | total − payments, maintained in the payment transaction; `0 <= balance <= total` (DB check) |
+| amount_paid | decimal(12,2), derived | System | Sum of payments; serialised, never stored |
+| status | enum: Unpaid / Partially paid / Paid / Voided / Refunded | — | Zero total starts Paid (B-11); transitions enforced in services |
+| voided_by / voided_at / void_reason | FK → User + datetime + text, nullable | — | Void from Unpaid only, reason required |
 | created_by | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
 
-Constraints: totals are computed from lines/payments in a transaction;
-`total >= 0`; `amount_paid <= total` (overpayment prevented, Master Plan
-M09). Void/refund follows an approved, audited process — never a delete.
+Currency is fixed PKR (B-03), serialised as a constant; no currency
+field is stored. Constraints: `total >= 0`, `balance >= 0`,
+`balance <= total`, appointment-or-encounter link. Void/refund is
+audited — never a delete (FR-010).
 
-### 3.15 InvoiceLine (`billing`) — M8
-
-| Field | Type | Req. | Notes |
-|---|---|---|---|
-| id | UUID PK | — | |
-| invoice | FK → Invoice | Yes | |
-| service | FK → Service (organization catalogue), nullable | — | Null only if ad-hoc charges are approved by the billing spec |
-| description | varchar(255) | Yes | Line description as printed |
-| quantity | decimal(10,2) | Yes | Default 1; Decimal, not float |
-| unit_price | decimal(12,2) | Yes | Decimal |
-| line_total | decimal(12,2) | System | quantity × unit_price; computed |
-| created_at | datetime (UTC) | — | |
-
-### 3.16 Payment (`billing`) — M8
+### 3.15 InvoiceLineItem (`billing`) — M8 (implemented M8-T03)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
 | invoice | FK → Invoice | Yes | |
-| amount | decimal(12,2) | Yes | Must be > 0 and must not overpay the invoice |
-| method | enum: Cash / Card / Bank transfer / Other | Yes | Exact method list decided by the billing spec (no real payment settlement in v1 — recording only) |
-| receipt_reference | varchar(100), nullable | No | Receipt / payment reference |
-| paid_at | datetime (UTC) | Yes | When the payment was recorded |
-| recorded_by | FK → User | Yes | Cashier / billing staff |
-| status | enum: Recorded / Voided / Refunded | — | Default Recorded; void/refund is audited, never a delete |
-| created_at | datetime (UTC) | — | |
+| service | FK → Service (organization catalogue) | Yes | Approved catalog item only; no free-text charges (FR-001) |
+| description | varchar(255) | Yes | Copied from the catalog name at creation |
+| quantity | positive integer | Yes | DB check `quantity > 0` |
+| unit_price | decimal(12,2) | Yes | Snapshot of `Service.price` at creation (B-12/FR-002) |
+| line_total | decimal(12,2) | System | quantity × unit_price; computed server-side |
 
-Invoice and payment are separate records (Master Plan §7.1). Offline
-payment recording only — online collection is Spec 010 (M9) below.
+Line items are immutable after creation (FR-009).
 
-### 3.16b OnlinePayment (`payments`) — M9 (Spec 010)
+### 3.16 Payment (`billing`) — M8 (implemented M8-T03)
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| id | UUID PK | — | |
+| invoice | FK → Invoice | Yes | |
+| amount | decimal(12,2) | Yes | Positive (DB check); must not overpay the invoice (FR-007) |
+| method | enum: Cash / Card / Bank Transfer / Easypaisa / JazzCash | Yes | Manual counter recording (B-04); online gateways are M9 |
+| reference | varchar(100) | Non-cash | Transaction reference, required for non-cash (B-04); never in audit metadata |
+| date | date | Yes | Not future; at most 7 days past with backdate_reason (B-10, Asia/Karachi) |
+| backdate_reason | text, nullable | Backdated | Required when date is before today (B-10) |
+| receipt_reference | varchar(20), unique, indexed | System | `RCPT-YYYY-NNNNNN`, yearly-reset BillingSequence (B-02) |
+| recorded_by | FK → User | Yes | Billing/Admin |
+| recorded_at | datetime (UTC) | — | |
+
+Invoice and payment are separate records (Master Plan §7.1). There
+is no payment status and no payment-void endpoint — corrections are
+invoice void (Unpaid) and Admin refund (Paid) only. Offline payment
+recording only — online collection is Spec 010 (M9) below.
+
+### 3.16a Refund (`billing`) — M8 (implemented M8-T03)
+
+| Field | Type | Req. | Notes |
+|---|---|---|---|
+| id | UUID PK | — | |
+| invoice | OneToOne → Invoice | Yes | Must be Paid; one refund per invoice |
+| amount | decimal(12,2) | System | Full paid amount only; partial refunds refused (B-07) |
+| method | enum (B-04 values) | Yes | |
+| date | date | Yes | Never in the future |
+| reference | varchar(100), unique | Yes | Never in audit metadata |
+| reason | text | Yes | Never in audit metadata |
+| processed_by | FK → User | Yes | Admin only (B-07) |
+| processed_at | datetime (UTC) | — | |
+
+### 3.16b BillingSequence (`billing`) — M8 (implemented M8-T03)
+
+Yearly counter for invoice numbers and receipt references:
+`kind` (invoice/receipt) + `year` (Asia/Karachi) unique together,
+`last_value` allocated inside the creation/payment transaction
+with `select_for_update` plus unique-constraint retry on SQLite.
+Numbers are never reused, including for voided invoices.
+
+### 3.16c OnlinePayment (`payments`) — M9 (Spec 010)
 
 | Field | Type | Req. | Notes |
 |---|---|---|---|
@@ -541,7 +570,7 @@ and exact fields are decided by the organization/billing specs.
 | name | varchar(255) | Yes | e.g. "General consultation" |
 | code | varchar(50), unique | Yes | |
 | category | varchar(100), nullable | No | Service category from the approved reference list |
-| default_price | decimal(12,2) | Yes | Decimal |
+| price | decimal(12,2) | — | Admin-set PKR price (Spec 008 B-12, added M8-T03; default 0.00). Admin-only write; Billing reads and snapshots it on invoices (FR-016) |
 | is_active | boolean | — | Default true; a service used by historical invoices cannot be deleted |
 | created_by | FK → User | Yes | |
 | created_at / updated_at | datetime (UTC) | — | |
@@ -557,7 +586,7 @@ and exact fields are decided by the organization/billing specs.
 | LabRequest [P1] | Requested / Collected / Received / In-progress / Completed / Cancelled | Forward through the chain; Cancelled from any pre-Completed state. |
 | LabResult [P1] | No states — a result is entered once and is complete on entry (L-10) | Entering a result completes its request; changes only via LabResultCorrection (Spec 007 L-12). No Draft / Finalised / Approved lifecycle in v1. |
 | Invoice [P1] | Unpaid / Partially paid / Paid / Voided / Refunded | Unpaid → Partially paid → Paid as payments arrive; → Voided / Refunded only via the approved audited process. |
-| Payment [P1] | Recorded / Voided / Refunded | Recorded → Voided / Refunded (audited). |
+| Payment [P1] | No states — a payment is recorded once and retained | No payment voiding in Spec 008; corrections are invoice void/refund only. |
 
 ## 5. Indexes (summary)
 

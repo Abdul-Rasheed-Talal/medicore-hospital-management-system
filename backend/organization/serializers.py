@@ -12,6 +12,8 @@ system role. That is enforced in ``StaffProfileSerializer`` — the
 representation drops the restricted fields for anyone else.
 """
 
+from decimal import Decimal
+
 from rest_framework import serializers
 
 from .models import (
@@ -92,9 +94,15 @@ class VisitTypeSerializer(serializers.ModelSerializer):
 
 
 class ServiceSerializer(serializers.ModelSerializer):
-    """Service catalog entry (FR-004). No price field in v1 (D-10)."""
+    """Service catalog entry (FR-004) with the Admin-set price
+    (Spec 008 B-12, M8-T03). Writes are Admin-only via the view's
+    IsAdminOrReadOnly permission; Billing reads prices to build
+    invoices and never edits them (FR-016)."""
 
     created_by = serializers.SerializerMethodField()
+    price = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False
+    )
 
     class Meta:
         model = Service
@@ -102,6 +110,7 @@ class ServiceSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "code",
+            "price",
             "category",
             "department",
             "is_active",
