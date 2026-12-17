@@ -13,6 +13,7 @@ import {
   listAllServiceCategories,
   listAllVisitTypes,
   listServices,
+  updateService,
 } from '@/lib/organization'
 
 const adminUser: SessionUser = {
@@ -78,6 +79,7 @@ const servicesPage = {
       id: 1,
       name: 'General Consultation',
       code: 'CONS-GEN',
+      price: '1500.00',
       category: 1,
       department: 1,
       is_active: true,
@@ -289,6 +291,7 @@ describe('ServicesPage', () => {
           id: 1,
           name: 'X-ray',
           code: 'XRAY',
+          price: '2500.00',
           category: 2,
           department: 1,
           is_active: true,
@@ -306,5 +309,52 @@ describe('ServicesPage', () => {
       within(categorySelect).getByRole('option', { name: 'Imaging' }),
     ).toBeInTheDocument()
     expect(categorySelect).toHaveValue('2')
+  })
+})
+
+describe('ServicesPage — catalog price (Spec 008 B-12, M8-T04)', () => {
+  beforeEach(() => {
+    currentUser = adminUser
+    vi.mocked(listServices).mockReset().mockResolvedValue(servicesPage)
+    vi.mocked(listAllServiceCategories)
+      .mockReset()
+      .mockResolvedValue(categoriesPage.results)
+    vi.mocked(listAllVisitTypes)
+      .mockReset()
+      .mockResolvedValue(visitTypesPage.results)
+    vi.mocked(listAllDepartments)
+      .mockReset()
+      .mockResolvedValue(departmentsPage.results)
+    vi.mocked(updateService).mockReset()
+  })
+
+  it('shows the price and lets an Admin edit it', async () => {
+    const user = userEvent.setup()
+    currentUser = adminUser
+    vi.mocked(updateService).mockResolvedValue(servicesPage.results[0])
+    renderPage()
+    expect(await screen.findByText('PKR 1,500.00')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const priceInput = screen.getByLabelText(/Price \(PKR\)/)
+    expect(priceInput).toHaveValue('1500.00')
+    await user.clear(priceInput)
+    await user.type(priceInput, '2000.00')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() =>
+      expect(updateService).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ price: '2000.00' }),
+      ),
+    )
+  })
+
+  it('hides price editing from non-Admin roles', async () => {
+    currentUser = doctorUser
+    renderPage()
+    expect(await screen.findByText('PKR 1,500.00')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Edit' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Price \(PKR\)/)).not.toBeInTheDocument()
   })
 })

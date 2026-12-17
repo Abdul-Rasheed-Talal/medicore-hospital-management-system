@@ -79,6 +79,29 @@ describe('Layout', () => {
     )
   })
 
+  it.each(['billing', 'admin'])(
+    'shows the Invoices link to %s (Spec 008)',
+    (role) => {
+      currentUser = { ...receptionistUser, id: 7, username: `${role}1`, role }
+      renderLayout()
+      expect(screen.getByRole('link', { name: 'Invoices' })).toHaveAttribute(
+        'href',
+        '/invoices',
+      )
+    },
+  )
+
+  it.each(['doctor', 'receptionist', 'nurse', 'lab_technician', 'pharmacist'])(
+    'hides the Invoices link from %s',
+    (role) => {
+      currentUser = { ...receptionistUser, id: 9, username: `${role}1`, role }
+      renderLayout()
+      expect(
+        screen.queryByRole('link', { name: 'Invoices' }),
+      ).not.toBeInTheDocument()
+    },
+  )
+
   it.each(['admin', 'receptionist', 'nurse', 'lab_technician', 'pharmacist', 'billing'])(
     'hides the Prescriptions link from %s',
     (role) => {

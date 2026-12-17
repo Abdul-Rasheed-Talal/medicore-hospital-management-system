@@ -93,10 +93,28 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
         : null
     const fieldErrors: Record<string, string[]> = {}
     if (payloadObj) {
+      // Flatten nested DRF errors to dotted keys (M8-T04): a nested
+      // serializer error arrives as {"discount": {"value": "..."}}
+      // and a list error as {"lines": [{"quantity": ["..."]}]};
+      // forms read them as fieldErrors['discount.value'] /
+      // fieldErrors['lines.0.quantity'].
+      const collect = (key: string, value: unknown): void => {
+        if (typeof value === 'string') {
+          fieldErrors[key] = [...(fieldErrors[key] ?? []), value]
+        } else if (Array.isArray(value)) {
+          for (const [index, item] of value.entries()) {
+            if (typeof item === 'string') collect(key, item)
+            else collect(`${key}.${index}`, item)
+          }
+        } else if (value && typeof value === 'object') {
+          for (const [childKey, childValue] of Object.entries(value)) {
+            collect(`${key}.${childKey}`, childValue)
+          }
+        }
+      }
       for (const [key, value] of Object.entries(payloadObj)) {
         if (key === 'detail') continue
-        if (Array.isArray(value)) fieldErrors[key] = value.map(String)
-        else if (typeof value === 'string') fieldErrors[key] = [value]
+        collect(key, value)
       }
     }
     const hasFieldErrors = Object.keys(fieldErrors).length > 0

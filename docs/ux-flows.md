@@ -216,6 +216,19 @@ Sign in -> Billing workspace (S-13): invoices by status, outstanding balances
 Billing staff see billing data; clinical notes are hidden unless the billing
 spec specifically requires them.
 
+Implemented in M8-T04 (Spec 008 B-01–B-12): the Billing workspace is
+`/invoices` (status filter, newest first) with an exact-MRN lookup to start
+an invoice (B-12, audited; no patient search), a single linked
+appointment-or-encounter pick (B-09), catalog line items with Admin-set
+prices shown read-only, optional discount with the B-05 10% Billing
+guidance, and preview totals (server total authoritative). `/invoices/:id`
+shows snapshot lines, payments with `RCPT-` references, balance and
+history, record-payment (method/reference/backdate-reason per B-04/B-10),
+void with reason (Unpaid only), Admin-only full refund (Paid only, B-07),
+and a print-friendly receipt view (B-02, browser print, no PDF). Admins set
+catalog prices in Hospital setup → Services. Billing/Admin only; other
+roles see no nav entry and a no-access message with no API call.
+
 ### 4.6 Admin — user and permission administration (WF-05)
 
 ```text

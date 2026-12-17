@@ -21,6 +21,7 @@ import {
   type ServiceCategory,
   type VisitType,
 } from '@/lib/organization'
+import { formatPKR } from '@/lib/billing'
 import {
   FieldError,
   SetupNav,
@@ -257,8 +258,10 @@ function SimpleReferenceManager({
 
 /** Service catalog (Spec 003 User Story 3, FR-004). Services live on one
  * tab; their categories and the visit types live on the other two, so the
- * reference lists appointments pick from are managed in one place. No
- * price field in v1 (D-10). */
+ * reference lists appointments pick from are managed in one place.
+ * Price is the Admin-set PKR catalog price (Spec 008 B-12, M8-T04,
+ * superseding D-10): Admin edits it here, Billing reads it on the
+ * invoice form and never edits it (FR-016). */
 export default function ServicesPage() {
   const { user } = useAuth()
   const admin = isAdmin(user)
@@ -275,6 +278,7 @@ export default function ServicesPage() {
   const [editing, setEditing] = useState<Service | null>(null)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
+  const [price, setPrice] = useState('0.00')
   const [categoryId, setCategoryId] = useState('')
   const [departmentId, setDepartmentId] = useState('')
   const [fieldErrors, setFieldErrors] = useState<
@@ -334,6 +338,7 @@ export default function ServicesPage() {
     setEditing(null)
     setName('')
     setCode('')
+    setPrice('0.00')
     setCategoryId('')
     setDepartmentId('')
     setFieldErrors(undefined)
@@ -345,6 +350,7 @@ export default function ServicesPage() {
     setEditing(service)
     setName(service.name)
     setCode(service.code)
+    setPrice(service.price)
     setCategoryId(service.category.toString())
     setDepartmentId(service.department?.toString() ?? '')
     setFieldErrors(undefined)
@@ -361,6 +367,7 @@ export default function ServicesPage() {
       const data = {
         name,
         code,
+        price: price.trim() === '' ? '0.00' : price.trim(),
         category: Number(categoryId),
         department: departmentId === '' ? null : Number(departmentId),
       }
@@ -530,6 +537,21 @@ export default function ServicesPage() {
                 Short uppercase code, unique — e.g. CONS-GEN.
               </p>
               <label className="flex flex-col gap-1 text-sm font-medium">
+                Price (PKR)
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={price}
+                  onChange={(event) => setPrice(event.target.value)}
+                  className={inputClassName}
+                />
+                <FieldError message={firstError(fieldErrors, 'price')} />
+              </label>
+              <p className="-mt-3 text-xs text-muted-foreground">
+                Admin-set catalog price, snapshotted onto invoices at
+                creation. 0.00 is a free service.
+              </p>
+              <label className="flex flex-col gap-1 text-sm font-medium">
                 Category
                 <select
                   value={categoryId}
@@ -588,6 +610,7 @@ export default function ServicesPage() {
                 <tr className="border-b">
                   <th className="py-2 pr-4 font-medium">Code</th>
                   <th className="py-2 pr-4 font-medium">Name</th>
+                  <th className="py-2 pr-4 font-medium">Price</th>
                   <th className="py-2 pr-4 font-medium">Category</th>
                   <th className="py-2 pr-4 font-medium">Department</th>
                   <th className="py-2 pr-4 font-medium">Status</th>
@@ -599,6 +622,7 @@ export default function ServicesPage() {
                   <tr key={service.id} className="border-b">
                     <td className="py-2 pr-4 font-medium">{service.code}</td>
                     <td className="py-2 pr-4">{service.name}</td>
+                    <td className="py-2 pr-4">{formatPKR(service.price)}</td>
                     <td className="py-2 pr-4">{categoryName(service.category)}</td>
                     <td className="py-2 pr-4">
                       {departmentName(service.department)}
