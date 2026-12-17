@@ -396,7 +396,7 @@ Lab staff see the queue with minimum patient identifiers only (MRN + name — ne
 
 Audit events (FR-020): `lab.request_create`, `lab.status_change`, `lab.result_entry`, `lab.result_correct`, `lab.request_cancel`, `lab.request_repointed` — actor, action, target, timestamp, outcome. Audit metadata carries ids, MRN, and status only — no test name, no result values, no CNIC.
 
-## 12. `/api/invoices/` and `/api/payments/` — Billing **[M8]** (Spec 008, approved 2026-12-16, B-01–B-12)
+## 12. `/api/invoices/` and `/api/payments/` — Billing **[M8]** (Spec 008, approved 2026-12-16, B-01–B-12; backend implemented M8-T03)
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|

@@ -114,9 +114,23 @@ class VisitType(_ReferenceData):
 
 
 class Service(_ReferenceData):
-    """An item in the service catalog (Spec 003 FR-004). No price in v1 (D-10)."""
+    """An item in the service catalog (Spec 003 FR-004).
+
+    Price added in M8-T03 (Spec 008 B-12, superseding Spec 003
+    D-10's no-price rule): Admin-set PKR price, writable by Admin
+    only via IsAdminOrReadOnly; Billing consumes and snapshots it
+    on invoices and never edits it (FR-016). A price of 0 is valid
+    (free service, B-11 zero-total path).
+    """
 
     name = models.CharField(max_length=100)
+    price = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default="0.00",
+        help_text="Admin-set price in PKR (Spec 008 B-12). "
+        "Snapshotted onto invoice lines at creation.",
+    )
     code = models.CharField(
         max_length=20,
         unique=True,

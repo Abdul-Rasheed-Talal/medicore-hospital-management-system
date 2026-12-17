@@ -17,4 +17,5 @@ urlpatterns = [
     path("api/", include("encounters.urls")),
     path("api/", include("laboratory.urls")),
     path("api/", include("prescriptions.urls")),
+    path("api/", include("billing.urls")),
 ]

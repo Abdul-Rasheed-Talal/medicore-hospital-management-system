@@ -242,7 +242,7 @@ def test_admin_creates_category_visit_type_and_service():
     assert service.status_code == 201
     data = service.json()
     assert data["is_active"] is True
-    assert "price" not in data  # D-10: no price field in v1
+    assert data["price"] == "0.00"  # B-12 (M8): Admin-set price, default 0
     assert AuditEvent.objects.filter(action="organization.service.create").exists()
 
 
