@@ -26,6 +26,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from appointments.services import repoint_appointments_for_merge
+from billing.services import repoint_invoices_for_merge
 from audit.services import record_event
 from encounters.services import repoint_encounters_for_merge
 from laboratory.services import repoint_lab_requests_for_merge
@@ -407,7 +408,8 @@ def merge_patients(*, user, kept, losing, reason):
     appointments re-point to the survivor (Spec 004 D-15), its
     encounters re-point too (Spec 005 edge case), its lab
     requests re-point too (Spec 007 edge case), and its
-    prescriptions re-point too (Spec 006 edge case) — inside the
+    prescriptions re-point too (Spec 006 edge case), and its
+    invoices re-point too (Spec 008 edge case) — inside the
     same transaction, so a refused re-point rolls the whole merge
     back."""
     if not (reason or "").strip():
@@ -444,6 +446,9 @@ def merge_patients(*, user, kept, losing, reason):
         # Spec 006 edge case: prescriptions belong to the person
         # too. Re-pointing never refuses (M7-T03 judgement call #7).
         repoint_prescriptions_for_merge(user=user, kept=kept, losing=losing)
+        # Spec 008 edge case: invoices belong to the person too.
+        # Re-pointing never refuses (M8-T03 judgement call #8).
+        repoint_invoices_for_merge(user=user, kept=kept, losing=losing)
         losing.status = Patient.Status.MERGED
         losing.merged_into = kept
         losing.status_reason = reason.strip()
