@@ -72,3 +72,19 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Print (M8-T04 receipt view, B-02): hide the app chrome and any
+ * element marked .no-print so the receipt prints on its own. */
+@media print {
+  header,
+  .no-print {
+    display: none !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .receipt {
+    border: none !important;
+  }
+}

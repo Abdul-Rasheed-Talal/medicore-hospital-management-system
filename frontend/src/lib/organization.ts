@@ -56,6 +56,10 @@ export interface Service {
   id: number
   name: string
   code: string
+  /** Admin-set PKR price as a decimal string (Spec 008 B-12,
+   * M8-T03). Billing reads it to build invoices and never edits
+   * it (FR-016); writes are Admin-only server-side. */
+  price: string
   category: number
   department: number | null
   is_active: boolean
@@ -121,6 +125,9 @@ export interface VisitTypeInput {
 export interface ServiceInput {
   name: string
   code: string
+  /** Decimal-string PKR price (B-12); Admin-only write. Omitted on
+   * create means the backend default 0.00. */
+  price?: string
   category: number
   department: number | null
 }
@@ -300,10 +307,20 @@ export function deleteVisitType(id: number) {
 
 // --- Services (FR-004) ---
 
-export function listServices(params?: { is_active?: boolean }) {
+export function listServices(params?: { is_active?: boolean; page?: number }) {
   return api<Paginated<Service>>(
-    `/api/services/${query({ is_active: params?.is_active?.toString() })}`,
+    `/api/services/${query({
+      is_active: params?.is_active?.toString(),
+      page: params?.page?.toString(),
+    })}`,
   )
+}
+
+/** Every page of the service catalog — the invoice create form's
+ * picker needs the whole active catalog, not page 1 (M4-T05
+ * precedent for reference pickers). */
+export function listAllServices(params?: { is_active?: boolean }) {
+  return listAll((page) => listServices({ ...params, page }))
 }
 
 export function createService(data: ServiceInput) {
