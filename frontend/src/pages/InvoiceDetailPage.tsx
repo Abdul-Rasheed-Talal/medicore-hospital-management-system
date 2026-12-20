@@ -158,7 +158,9 @@ export default function InvoiceDetailPage() {
   const canPay =
     invoice.status === 'Unpaid' || invoice.status === 'Partially paid'
   const canVoid = invoice.status === 'Unpaid' && invoice.payments.length === 0
-  const showRefund = admin && invoice.status === 'Paid'
+  // Zero-total Paid (B-11) has no payment to refund (M8-T05).
+  const showRefund =
+    admin && invoice.status === 'Paid' && invoice.total !== '0.00'
   const isBackdated = payDate !== '' && payDate < karachiToday()
 
   async function handlePayment(event: FormEvent) {
