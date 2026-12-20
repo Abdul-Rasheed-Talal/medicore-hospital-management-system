@@ -29,7 +29,7 @@ Business rules live here, not in views/serializers:
   numbers, MRN, status, amounts as decimal strings — never reason
   text, never transaction references, never clinical content.
 
-Judgement calls (for the M8-T06 review):
+Judgement calls (confirmed in the M8-T06 review, 2026-12-20):
 1. Client-supplied prices/totals/number/status/balance/receipt
    reference are ignored, not refused — they are not write
    serializer fields (prescriptions judgement call #1 precedent).
