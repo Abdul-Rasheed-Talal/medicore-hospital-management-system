@@ -4,14 +4,15 @@
 
 **Created**: 2026-11-22
 
-**Status**: Draft — **separate module M9, not yet approved by the owner. DO NOT
-IMPLEMENT YET.** The owner decided on 2026-11-22 that Prescription, Billing
-and Online Payments are each their own separate module because they are
-important, and must not be lumped together or deferred as a group. Online
-Payments is therefore committed scope in the module plan (M9), but this spec
-is a draft: it becomes an implementation instruction only when the owner
-answers the Open Questions below (gateway choice first of all) and approves
-this spec (Master Plan §4.4 Scope Control Rule).
+**Status**: APPROVED 2026-12-21 (owner approved decisions OP-01–OP-11 as
+proposed, resolving OQ-010-2–OQ-010-10; gateway choice OQ-010-1 was
+resolved 2026-11-22; recorded in Decisions below).
+**Committed module M9.** The owner decided on 2026-11-22 that Prescription,
+Billing and Online Payments are each their own separate module because they
+are important, and must not be lumped together or deferred as a group.
+Online Payments is therefore committed scope in the module plan (M9). This
+spec is now an implementation instruction for M9 (Master Plan §4.4 Scope
+Control Rule), specs and plan first (M9-T01/T02) before any coding.
 
 **Input**: Master Plan v1.0 (22 November 2026, draft planning baseline),
 §4.2 P1 Candidate billing, §4.3 out of scope (real payment settlement —
@@ -46,9 +47,9 @@ This spec is deliberately narrow: initiate an online payment, receive and
 verify the gateway's result, reconcile it against the invoice, and audit
 every step. It does not include a patient portal or patient self-service
 (no patient touches this flow in v1 — Billing initiates, the patient only
-pays on the gateway's own page), it does not choose a payment gateway, and
-it does not invent fees, settlement timelines, or regulatory claims (see
-Open Questions).
+pays on the gateway's own page), the gateways are decided
+(OQ-010-1, OP-07), and it invents no fees, settlement timelines, or
+regulatory claims (OP-01, OP-02).
 
 ### Scope
 
@@ -87,8 +88,8 @@ Open Questions).
   mode only, with synthetic invoices (see Assumptions)
 - Insurance claim submission, banking integrations beyond the chosen
   gateway, and tax/discount rules (Spec 008 OQ-008-6 / OQ-008-7)
-- Fees, settlement timelines, and regulatory claims — none are stated
-  here, because none are known (see Open Questions)
+- Fees added to the patient amount, settlement tracking, and regulatory
+  claims — none in v1 (OP-01, OP-02)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -116,8 +117,7 @@ exist for this to be demonstrated (the gateway call is stubbed in test).
    outstanding,
    **When** they initiate an online payment of 2,000,
    **Then** an `OnlinePayment` is created in state Initiated with the
-   invoice, amount 2,000, currency PKR (working assumption — see
-   OQ-010-9), a unique gateway reference, initiated-by and initiated-at,
+   invoice, amount 2,000, currency PKR (OP-08), a unique gateway reference, initiated-by and initiated-at,
    and a payment link/reference is returned; the invoice balance and
    state are unchanged.
 2. **Given** an invoice with 3,000 outstanding,
@@ -160,9 +160,10 @@ Paid, and the invoice at balance 1,000 (still Partially paid).
 1. **Given** an Initiated online payment of 2,000 against an invoice with
    3,000 outstanding,
    **When** a verified gateway success callback arrives for it,
-   **Then** one Payment record is created (amount 2,000, method Online,
-   receipt reference from the gateway reference, recorded-by = system /
-   gateway), the `OnlinePayment` becomes Paid with paid-at, and the
+   **Then** one Payment record is created (amount 2,000, method = the
+   chosen gateway method (OP-07), receipt reference from the Spec 008
+   RCPT series showing gateway name and gateway reference (OP-06),
+   recorded-by = system / gateway), the `OnlinePayment` becomes Paid with paid-at, and the
    invoice balance becomes 1,000 and stays Partially paid — all in one
    transaction.
 2. **Given** an Initiated online payment that would complete the invoice,
@@ -207,8 +208,8 @@ invoice.
    **When** a verified gateway failure callback arrives with a reason,
    **Then** the `OnlinePayment` becomes Failed with the failure reason
    recorded, and the invoice balance and state are unchanged.
-2. **Given** an Initiated online payment whose link has expired (expiry
-   duration: OQ-010-5),
+2. **Given** an Initiated online payment whose link has expired (24-hour expiry,
+   OP-04),
    **When** the expiry is detected (by a scheduled check or a late
    callback),
    **Then** the `OnlinePayment` becomes Expired and the invoice is
@@ -246,8 +247,8 @@ invoice.
 - What happens when a refund is needed for an online payment? The Spec
   008 refund process applies: the refund is recorded against the
   invoice, and the `OnlinePayment` becomes Refunded — but only once the
-  gateway confirms the refund (OQ-010-4: whether the gateway's refund
-  API is used, or the refund is manual and reconciled by hand).
+  gateway/manual confirmation completes (OP-03: gateway refund API
+  where supported, otherwise manual refund record with reference).
 - What happens when the gateway sends a callback for a payment MediCore
   never initiated? Rejected and logged (User Story 2, scenario 5) —
   unknown references never touch an invoice.
@@ -276,7 +277,8 @@ invoice.
   reject unverified callbacks without recording anything.
 - **FR-003**: On a verified success callback, the system MUST, in one
   database transaction: create a Spec 008 Payment record (amount,
-  method Online, receipt reference from the gateway reference), mark
+  method = the chosen gateway method (OP-07), receipt reference from
+  the Spec 008 RCPT series (OP-06)), mark
   the `OnlinePayment` Paid, and update the invoice balance and state
   (Spec 008 FR-006). The transaction MUST fail as a whole if any part
   fails.
@@ -325,18 +327,44 @@ invoice.
   PINs, CVVs, or any other cardholder data. The gateway owns the
   payment page; MediCore stores only the gateway reference, event id,
   amount, status, and outcome.
+- **FR-015**: A payment link MUST be valid for 24 hours; re-issuing MUST
+  expire the previous link. Only one active (Initiated) online payment
+  per invoice may exist at a time, with the amount locked at initiation
+  (OP-04). Partial online payment up to the outstanding balance is
+  allowed (OP-11).
+- **FR-016**: No fee may be added or shown in v1: the patient pays
+  exactly the initiated amount; any gateway fee is the hospital's cost
+  outside MediCore (OP-01). No settlement tracking in v1 and no
+  settlement date may be claimed; a verified callback marks the payment
+  Paid at once (OP-02).
+- **FR-017**: Refunds MUST be Admin-only, full only, with reason
+  required (OP-03): via the gateway refund API where the adapter
+  supports it, otherwise a manual refund record with reference; the
+  state becomes Refunded only after that confirmation/record.
+- **FR-018**: A late verified success after expiry MUST still reconcile
+  if the invoice is still unpaid; if the invoice was already paid
+  another way, no Payment record may be created and the conflict MUST
+  be audited for Admin manual refund (OP-05). A dispute/chargeback MUST
+  NOT change the invoice automatically; it is audited and visible to
+  Admin for manual resolution (OP-09).
+- **FR-019**: v1 MUST run sandbox/test mode with a fake gateway adapter
+  by default; real credentials come from environment config only
+  (OP-10). Billing picks the gateway at initiation — Easypaisa,
+  JazzCash, Bank Transfer, or Card (Stripe adapter) — and manual Spec
+  008 recording stays the offline fallback (OP-07). Currency is PKR
+  only, recorded as a constant (OP-08).
 
 ### Key Entities
 
 - **OnlinePayment**: The online attempt against one invoice. Key
   attributes: gateway reference (unique, system-generated), invoice
-  (link), amount (`Decimal`), currency (PKR — working assumption,
-  OQ-010-9), gateway (name of the chosen gateway — OQ-010-1), status
+  (link), amount (`Decimal`), currency (PKR constant, OP-08), gateway (chosen at initiation,
+  OP-07), status
   (Initiated / Paid / Failed / Refunded / Expired), gateway event id
   (for idempotency), failure reason (when Failed), initiated-by,
   initiated-at, paid-at, created-at, updated-at. See "Data fields".
 - **Payment** (Spec 008): Money received. An online success creates a
-  Payment record with method Online — the invoice's balance and state
+  Payment record with the chosen gateway method — the invoice's balance and state
   are updated by that Payment record, exactly as for a cash payment.
   Online Payments and Payments are separate entities by design: one is
   the attempt, the other is the money.
@@ -365,15 +393,15 @@ invoice.
 - **SC-005**: A failed or expired online payment leaves the invoice
   unchanged, and a new initiation against the same invoice succeeds.
 - **SC-006**: All P1 acceptance scenarios above pass against the
-  implemented feature before it is considered complete — once this spec
-  is approved and the owner has chosen a gateway.
+  implemented feature before it is considered complete — Spec approved
+  2026-12-21 (OP-01–OP-11).
 
 ## Permissions
 
 | Role | Initiate online payment | View online payments | Reconcile (callback) | Refund online payment | Patient search |
 |---|---|---|---|---|---|
 | Admin | Yes | Yes | System (gateway) | Yes (per Spec 008 refund approver) | Yes (per Spec 001) |
-| Billing / Cashier | Yes | Yes | System (gateway) | No — approver to be confirmed, Spec 008 OQ-008-8 | No in v1 |
+| Billing / Cashier | Yes | Yes | System (gateway) | No — Admin only (OP-03) | No in v1 |
 | Receptionist | No | No | No | No | Yes (per Spec 001) |
 | Doctor / Clinician | No | No | No | No | Yes, read-only (per Spec 001) |
 | Nurse | No | No | No | No | No in v1 |
@@ -392,20 +420,21 @@ invoice; no CNIC, no clinical notes — Spec 001 D-06/D-07/D-12).
 - **OnlinePayment**: gateway reference (system-generated, unique;
   format decided with the gateway, OQ-010-1), invoice (required),
   amount (`Decimal`, 2dp, positive, ≤ outstanding balance at
-  initiation), currency (PKR — working assumption, OQ-010-9), gateway
-  (required; name of the chosen gateway — OQ-010-1), status (Initiated
+  initiation), currency (PKR constant, OP-08), gateway
+  (required; chosen at initiation, OP-07), status (Initiated
   / Paid / Failed / Refunded / Expired), gateway event id (required on
   callback, unique, for idempotency), failure reason (free text, when
   Failed), payment link/reference (returned at initiation, for sharing
   with the patient), initiated-by, initiated-at, paid-at (when Paid),
   created-at, updated-at.
 - **Payment** (Spec 008, created by reconciliation): invoice
-  (required), amount (`Decimal`, 2dp), method Online, date (from the
-  gateway's paid timestamp, Asia/Karachi), receipt reference (from the
-  gateway reference, unique), recorded-by (system/gateway), recorded-at.
-- **Currency**: amounts are stored as `Decimal` in the hospital's
-  billing currency. The currency is the working assumption PKR — to be
-  confirmed (OQ-010-9), not assumed.
+  (required), amount (`Decimal`, 2dp), method = chosen gateway method
+  (OP-07), date (from the gateway's paid timestamp, Asia/Karachi),
+  receipt reference (Spec 008 RCPT series, OP-06; gateway name and
+  gateway reference shown on the receipt), recorded-by
+  (system/gateway), recorded-at.
+- **Currency**: PKR only, recorded as a constant (OP-08), amounts
+  stored as `Decimal`.
 
 ## Assumptions
 
@@ -462,72 +491,65 @@ invoice; no CNIC, no clinical notes — Spec 001 D-06/D-07/D-12).
   has no patient search in v1 and sees name + MRN only via a linked
   record.
 
-Everything else about online payments is an Open Question below. In
-particular, no gateway is chosen here, and no fee, settlement timeline,
-or regulatory claim is made.
+### Approved decisions OP-01–OP-11 (owner, 2026-12-21, as proposed)
+
+- **OP-01 Fees (OQ-010-2)**: No fee added or shown in v1; the patient
+  pays exactly the invoice amount; any gateway fee is the hospital's
+  cost, outside MediCore.
+- **OP-02 Settlement (OQ-010-3)**: No settlement tracking in v1. A
+  verified gateway callback marks the payment Paid at once; Billing
+  reconciles from the online-payments list on demand. MediCore claims
+  no settlement date.
+- **OP-03 Refunds (OQ-010-4)**: Admin only, full refunds only, reason
+  required — same as Spec 008. Gateway refund API where the adapter
+  supports it; otherwise Admin records a manual refund with reference.
+  State becomes Refunded only after that confirmation/record.
+- **OP-04 Link expiry (OQ-010-5)**: Payment link valid 24 hours.
+  Billing/Admin may re-issue, which expires the old one. Only one
+  active (Initiated) online payment per invoice at a time, amount
+  locked at initiation.
+- **OP-05 Webhooks (OQ-010-6)**: Signature/secret verified, idempotent:
+  a duplicate callback is a no-op success, never a second Payment. A
+  late success after expiry still reconciles if the invoice is still
+  unpaid; if the invoice was already paid another way, no Payment is
+  created and the conflict is audited for Admin to refund manually.
+- **OP-06 Receipt (OQ-010-7)**: Reuse the Spec 008 receipt
+  (RCPT-YYYY-NNNNNN), showing gateway name and gateway reference. The
+  gateway's own receipt stays separate.
+- **OP-07 Methods (OQ-010-8)**: Billing picks the gateway at
+  initiation: Easypaisa, JazzCash, Bank Transfer, or Card (Stripe
+  adapter). Manual Spec 008 recording of these methods stays as the
+  offline fallback.
+- **OP-08 Currency (OQ-010-9)**: PKR only, recorded as a constant —
+  same as Spec 008.
+- **OP-09 Disputes (OQ-010-10)**: No automatic invoice change on a
+  dispute/chargeback. Audited and visible to Admin, who investigates
+  and resolves manually (refund record if the money is taken back).
+- **OP-10 Live money**: v1 runs sandbox/test mode with a fake gateway
+  adapter by default; real credentials from environment config only.
+  No real money in development, tests, or the final-year demo, and
+  MediCore never sees card numbers/PINs.
+- **OP-11 Who can use it**: Billing/Admin initiate and view; Admin only
+  refunds; no patient portal or patient accounts in v1. Partial online
+  payment up to the outstanding balance is allowed, one active link at
+  a time (OP-04).
 
 ## Open Questions
 
-These are genuinely undecided. They must be answered by the owner (with
-hospital/discovery input where noted) before or at approval; this spec
-does not guess them.
-
-- **OQ-010-1 — Which payment gateway? RESOLVED 2026-11-22 by the owner.**
-  Easypaisa and JazzCash (mobile wallets) and bank transfer are the
-  convenient primary methods; Stripe is an additional option for users
-  who pay by card. MediCore therefore supports multiple gateways — one
-  adapter implementation per gateway behind the single gateway interface —
-  rather than a single gateway. The per-gateway integration details (API,
-  callback format, signature verification, sandbox access, whether a
-  refund API exists) are still to be confirmed per gateway at
-  implementation time; no implementation work may start before the spec
-  itself is approved.
-- **OQ-010-2 — Fees.** Is there a per-transaction fee, who bears it (the
-  hospital or the patient), and is it added to the invoice, absorbed by
-  the hospital, or shown separately? No fee may be charged or displayed
-  until this is defined — and no fee amount is stated in this spec.
-- **OQ-010-3 — Settlement timeline and reconciliation cadence.** When
-  does money the gateway collected actually reach the hospital's
-  account, and how often must MediCore reconcile gateway records
-  against its own (daily? on demand?)? No timeline is stated here.
-- **OQ-010-4 — Refunds through the gateway.** Does the chosen gateway
-  offer a refund API, and if so who may call it? If not, refunds are
-  manual and reconciled by hand under Spec 008 — and that must be stated
-  as the procedure, not improvised at the counter.
-- **OQ-010-5 — Payment link expiry.** How long is an initiated payment
-  valid before it expires (e.g. 30 minutes? 24 hours?) and who may
-  extend or re-issue it? The expiry rule is undecided; the states and
-  transitions in this spec do not depend on the value.
-- **OQ-010-6 — Webhook delivery guarantees.** What does the chosen
-  gateway guarantee about retries, ordering, and redelivery, and how
-  must MediCore respond (HTTP status, response body, retry window)?
-  The idempotency rule in this spec (FR-004) holds whatever the answer,
-  but the exact handshake depends on the gateway.
-- **OQ-010-7 — Receipt format for online payments.** What does the
-  patient receive as proof of an online payment (gateway receipt?
-  MediCore receipt reusing the Spec 008 receipt reference? both?), and
-  what must it show? Format undecided (Spec 008 OQ-008-3 also applies).
-- **OQ-010-8 — Payment methods inside the gateway.** Which methods does
-  the hospital accept online (cards? mobile wallets? bank transfer?) —
-  the answer depends on the gateway chosen in OQ-010-1, and each method
-  may need its own handling.
-- **OQ-010-9 — Currency.** Expected to be PKR (hospital in Pakistan) —
-  to be confirmed. Amounts need a currency recorded with them if anything
-  other than a single fixed currency is ever possible.
-- **OQ-010-10 — Disputes and chargebacks.** What happens if a patient
-  disputes an online payment with the gateway or their bank? Who is
-  notified, what state does the invoice go to, and who investigates?
-  No procedure is defined in this spec.
+All resolved. OQ-010-1 (gateway choice) was resolved by the owner on
+2026-11-22: Easypaisa, JazzCash and bank transfer primary, Stripe for
+cards, one adapter per gateway; per-gateway integration details are
+confirmed at implementation time. OQ-010-2–OQ-010-10 were resolved
+2026-12-21 by OP-01–OP-11 above (OP-10 and OP-11 are additional
+approved decisions with no OQ number).
 
 ## Deferred (not decided here)
 
 - **Patient portal / patient self-service payment**: out of scope in v1;
   a future module (Master Plan §6 M13) if the owner approves it.
-- **Fees, settlement timelines, regulatory claims**: deferred until
-  OQ-010-2 / OQ-010-3 are answered; nothing about them is stated in
-  this spec.
-- **Partial refunds of online payments**: deferred until OQ-010-4 and
-  Spec 008 OQ-008-8 are answered.
+- **Partial refunds of online payments**: not in v1 (OP-03, full only).
+- **Real merchant onboarding / live credentials per gateway**: a
+  hospital decision (OP-10); v1 defaults to sandbox/fake adapter.
 - **Master Plan §§19–23 missing**: the Master Plan body ends at §18.1;
   §§19–23 (deployment, risk register, governance/decision log,
   acceptance, open decisions) are listed in the contents but absent from
