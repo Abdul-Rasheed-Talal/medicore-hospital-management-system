@@ -445,7 +445,7 @@ gateway adapter by default (OP-10), credentials from environment only.
 No fee is added or shown (OP-01) and no settlement field/date exists
 (OP-02); currency PKR constant (OP-08). No `PUT`/`PATCH`/`DELETE` (405);
 denied roles generic `403`, unauthenticated `401` on staff endpoints.
-Contract converged in M9-T02 (plan: specs/010-online-payments/plan.md).
+Contract converged in M9-T02; backend implemented in M9-T03 (branch `m9-t03-backend`): responses carry invoice number/status, patient id/MRN/name, `sandbox` flag, reconciled payment/receipt and audit history; webhook answers duplicate/conflict `200`, amount mismatch `400`, unknown reference `404`, unverified `401`.
 
 ## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, draft)
 

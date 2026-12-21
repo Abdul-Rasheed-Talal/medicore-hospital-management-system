@@ -547,7 +547,7 @@ chosen gateway, `recorded_by` null = system/gateway) and updates the
 invoice balance/state in one transaction. Partial unique constraint: at
 most one Initiated OnlinePayment per invoice (OP-04). No card data is
 ever stored. v1 defaults to the fake gateway adapter (OP-10); no real
-money moves in development or demonstration. Converged in M9-T02.
+money moves in development or demonstration. Converged in M9-T02; implemented in M9-T03 (`backend/payments/`, migration `payments/0001_initial`; `Payment.recorded_by` already nullable since billing 0001, documented null = system/gateway in billing 0002).
 
 ### 3.17 AuditEvent (`audit`) — shared
 
