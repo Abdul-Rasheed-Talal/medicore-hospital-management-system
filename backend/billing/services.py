@@ -29,7 +29,7 @@ Business rules live here, not in views/serializers:
   numbers, MRN, status, amounts as decimal strings — never reason
   text, never transaction references, never clinical content.
 
-Judgement calls (for the M8-T06 review):
+Judgement calls (confirmed in the M8-T06 review, 2026-12-20):
 1. Client-supplied prices/totals/number/status/balance/receipt
    reference are ignored, not refused — they are not write
    serializer fields (prescriptions judgement call #1 precedent).
@@ -95,6 +95,9 @@ from .models import (
 )
 
 CENT = Decimal("0.01")
+# Decimal(12, 2) storage ceiling (M8-T05 gap: an absurd quantity
+# overflowed the column and 500'd instead of a clean 400).
+MAX_MONEY = Decimal("9999999999.99")
 MAX_NUMBER_ATTEMPTS = 4
 BACKDATE_WINDOW_DAYS = 7
 BILLING_DISCOUNT_CAP = Decimal("0.10")
@@ -229,6 +232,10 @@ def create_invoice(*, user, data):
         line_total = _money(unit_price * quantity)
         subtotal += line_total
         priced_lines.append((service, quantity, unit_price, line_total))
+    if subtotal > MAX_MONEY:
+        raise DRFValidationError(
+            {"lines": "Invoice total exceeds the maximum recordable amount."}
+        )
     subtotal = _money(subtotal)
     discount_type, discount_value, discount_total, discount_reason = (
         _compute_discount(
@@ -470,6 +477,13 @@ def refund_invoice(*, user, invoice, data):
             raise DRFValidationError(
                 f"Only a Paid invoice can be refunded; this invoice "
                 f"is {invoice.status}."
+            )
+        if invoice.total == ZERO:
+            # Zero-total Paid (B-11): nothing was paid, so there is
+            # nothing to refund (M8-T05 gap; previously this only
+            # failed via the refund amount check constraint).
+            raise DRFValidationError(
+                "A zero-total invoice has no payment to refund."
             )
         amount = data.get("amount")
         if amount is not None and _money(amount) != invoice.total:
