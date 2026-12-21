@@ -524,11 +524,16 @@ Numbers are never reused, including for voided invoices.
 | Field | Type | Req. | Notes |
 |---|---|---|---|
 | id | UUID PK | — | |
-| gateway_reference | varchar(100), unique, indexed | System | System-generated; format decided with the gateway (Spec 010 OQ-010-1) |
+| gateway_reference | varchar(100), unique, indexed | System | System-generated server-side; never client-supplied |
 | invoice | FK → Invoice | Yes | Must be Unpaid / Partially paid at initiation |
 | amount | decimal(12,2) | Yes | Positive; must not exceed the outstanding balance at initiation |
-| currency | varchar(10) | Yes | PKR — working assumption (Spec 010 OQ-010-9) |
-| gateway | varchar(50) | Yes | Name of the chosen gateway (Spec 010 OQ-010-1) |
+| currency | — (not stored) | — | PKR constant serialised for display (OP-08, same as B-03) |
+| gateway | enum: Easypaisa / JazzCash / Bank Transfer / Card | Yes | Picked at initiation (OP-07); maps 1:1 to Payment method |
+| payment | OneToOne → Payment, nullable | — | Set on reconciliation; receipt from RCPT series (OP-06) |
+| payment_link | varchar, nullable | System | Link/reference for the patient; fake adapter link is clearly sandbox |
+| expires_at | datetime (UTC) | System | initiated_at + 24h (OP-04); lazy expiry |
+| failure_reason | text, nullable | — | When Failed; never card data, never in audit metadata |
+| dispute_reported_at | datetime (UTC), nullable | — | OP-09 dispute flag; status/invoice unchanged |
 | status | enum: Initiated / Paid / Failed / Refunded / Expired | — | Default Initiated; transitions enforced |
 | gateway_event_id | varchar(100), unique, nullable | — | Idempotency key for callbacks; a duplicate event is ignored |
 | failure_reason | text, nullable | — | Recorded when Failed; never card data |
@@ -537,10 +542,12 @@ Numbers are never reused, including for voided invoices.
 | paid_at | datetime (UTC), nullable | — | Set from the gateway's paid timestamp when Paid |
 | created_at | datetime (UTC) | — | |
 
-A verified success callback creates a Spec 008 Payment record (method
-Online) and updates the invoice balance/state in one transaction. No
-card data is ever stored. No real money moves outside sandbox/test mode
-in development or demonstration.
+A verified success callback creates a Spec 008 Payment record (method =
+chosen gateway, `recorded_by` null = system/gateway) and updates the
+invoice balance/state in one transaction. Partial unique constraint: at
+most one Initiated OnlinePayment per invoice (OP-04). No card data is
+ever stored. v1 defaults to the fake gateway adapter (OP-10); no real
+money moves in development or demonstration. Converged in M9-T02.
 
 ### 3.17 AuditEvent (`audit`) — shared
 

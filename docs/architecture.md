@@ -325,11 +325,11 @@ Full guide: `docs/deployment-guide.md`. Shape in brief:
   acceptance, and open decisions. They must be supplied or formally deferred
   before release planning (Phase 8). This architecture plan does not invent
   their content.
-- Modules M6 Laboratory (complete, tagged M6-v1.0.0), M7 Prescription
-  (complete, tagged M7-v1.0.0), M8 Billing (Spec 008 approved 2026-12-16,
-  B-01–B-12; T06 review in progress 2026-12-20), M9 Online Payments and M10 Reporting are committed scope in
-  the module plan (owner decisions 2026-11-22) — M9–M10 still need their
-  own approved specs before implementation (Master Plan §4.4).
+- Modules M6 Laboratory, M7 Prescription and M8 Billing are complete and
+  tagged (M6/M7/M8-v1.0.0). M9 Online Payments: Spec 010 approved
+  2026-12-21 (OP-01–OP-11), M9-T02 plan/tasks in progress. M10 Reporting
+  is committed scope and still needs its approved spec before
+  implementation (Master Plan §4.4).
 - P2/future modules (nursing observations, inpatient/beds, pharmacy/
   inventory, portal/notifications) are out of scope unless explicitly
   approved.
