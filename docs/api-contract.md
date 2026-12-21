@@ -429,7 +429,7 @@ Audit events: `invoice.create`, `invoice.void`, `invoice.refund`,
 carries ids, invoice/receipt numbers, MRN, status, and amounts as
 decimal strings only, never reason text or transaction references.
 
-## 12a. `/api/online-payments/` — Online Payments **[M9]** (Spec 010, draft)
+## 12a. `/api/online-payments/` — Online Payments **[M9]** (Spec 010, approved 2026-12-21 OP-01–OP-11)
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
