@@ -309,7 +309,8 @@ class Payment(models.Model):
         null=True,
         blank=True,
         related_name="payments_recorded",
-        help_text="Billing/Admin user who recorded the payment.",
+        help_text="Billing/Admin user who recorded the payment; "
+        "null = system/gateway (online payment, Spec 010).",
     )
     recorded_at = models.DateTimeField(auto_now_add=True)
 

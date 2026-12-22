@@ -101,8 +101,9 @@ Minimum set for the MVP (one per included workflow):
    draft → finalise.
 4. **Lab** [P1, if included]: request from encounter → lab queue → result
    entry → finalised → clinician review.
-5. **Billing** [P1, if included]: invoice from services → record payment →
-   balance/status update → receipt reference.
+5. **Billing** (M8, Spec 008): invoice from services → record payment →
+   balance/status update → receipt reference; void/refund and five-role
+   no-access probes (implemented in `frontend/e2e/billing.spec.ts`, M8-T05).
 6. **Admin**: create user → assign role → sign in as that user → only
    permitted functions visible; disable account → access revoked.
 7. **Prescriptions** (M7, Spec 006): Doctor finalises an encounter →
