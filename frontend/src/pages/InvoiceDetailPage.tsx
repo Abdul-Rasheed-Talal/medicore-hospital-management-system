@@ -18,6 +18,7 @@ import {
   type Invoice,
   type PaymentMethod,
 } from '@/lib/billing'
+import OnlinePaymentsSection from '@/pages/OnlinePaymentsSection'
 import {
   FieldError,
   firstError,
@@ -336,7 +337,7 @@ export default function InvoiceDetailPage() {
               <td className="py-2 pr-4">{payment.method}</td>
               <td className="py-2 pr-4">{payment.reference || '—'}</td>
               <td className="py-2 pr-4">{formatBillingDate(payment.date)}</td>
-              <td className="py-2 pr-4">{payment.recorded_by ?? '—'}</td>
+              <td className="py-2 pr-4">{payment.recorded_by ?? 'Online gateway'}</td>
             </tr>
           ))}
         </tbody>
@@ -463,6 +464,8 @@ export default function InvoiceDetailPage() {
         <h2 className="text-lg font-semibold">Payments</h2>
         <div className="mt-2">{paymentsTable}</div>
       </section>
+
+      <OnlinePaymentsSection invoice={invoice} onChanged={load} />
 
       <section aria-label="History" className="no-print mt-6 max-w-2xl">
         <h2 className="text-lg font-semibold">History</h2>

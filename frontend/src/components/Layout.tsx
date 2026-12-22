@@ -60,6 +60,11 @@ export default function Layout() {
                 <Link to="/invoices">Invoices</Link>
               </Button>
             )}
+            {user && canViewBilling(user.role) && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/online-payments">Online payments</Link>
+              </Button>
+            )}
             {user && (
               <Button variant="ghost" size="sm" asChild>
                 <Link to="/setup/departments">Hospital setup</Link>
