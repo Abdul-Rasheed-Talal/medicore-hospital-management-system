@@ -14,6 +14,11 @@ import {
 } from '@/lib/billing'
 import type { SessionUser } from '@/context/AuthContext'
 
+vi.mock('@/lib/onlinePayments', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/onlinePayments')>()
+  return { ...original, listOnlinePayments: vi.fn(async () => ({ count: 0, next: null, previous: null, results: [] })), initiateOnlinePayment: vi.fn(), simulateOnlinePayment: vi.fn(), refundOnlinePayment: vi.fn() }
+})
+
 vi.mock('@/lib/billing', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/billing')>()
   return {

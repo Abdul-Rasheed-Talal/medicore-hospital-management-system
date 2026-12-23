@@ -82,8 +82,8 @@ current approval state.
 | `encounters` | Visit/encounter records, notes, diagnoses, draft → finalised lifecycle, corrections | `patients`, `appointments`, `organization`, `audit` | **M5** — Spec 005 approved 2026-12-03; complete, tagged M5-v1.0.0 on `84c6a80` (2026-12-07) |
 | `prescriptions` | Medication order records linked to encounters, draft/finalised/cancelled states — one medication per record (P-11), free-text fields, no catalog (P-06), no safety checking (P-08), creation only on the prescriber's own finalised encounter (P-13) | `patients`, `encounters`, `audit` | **M7** — own module (owner decision 2026-11-22); Spec 006 approved 2026-12-11 (P-06–P-12), P-13 added 2026-12-12; T02 plan merged 2026-12-12 (PR #36, main `69b0938`); T03 backend merged 2026-12-13 (PR #37, main `2dedf20`); T04 frontend merged 2026-12-13 (PR #38, main `d2e7bd5`); T05 tests merged 2026-12-14 (PR #39, main `8951799`); T06 review/converge in progress 2026-12-15, tag M7-v1.0.0 on its merge commit |
 | `laboratory` | Lab requests, specimen/status workflow, results, corrections — no approval step in v1 (L-10) | `patients`, `encounters`, `audit` | **M6** — Spec 007 approved 2026-12-07; complete, tagged M6-v1.0.0 on `3e5012b` (2026-12-11) |
-| `billing` | Invoices, invoice lines, payments, refunds, balances, void/refund (audited), narrow MRN lookup | `patients`, `appointments`, `encounters`, `organization`, `audit` | **M8** — own module (owner decision 2026-11-22); Spec 008 approved 2026-12-16 (B-01–B-12); T03 backend implemented 2026-12-17 (flat `backend/billing/`, `Service.price` B-12, BillingSequence numbering, merge re-pointing) |
-| `payments` | Online payment attempts, gateway integration, webhook handling, reconciliation into `billing` Payment records | `billing`, `audit` | **M9** — own module (owner decision 2026-11-22); Spec 010 draft, awaiting approval; gateway choice is the blocking open question |
+| `billing` | Invoices, invoice lines, payments, refunds, balances, void/refund (audited), narrow MRN lookup | `patients`, `appointments`, `encounters`, `organization`, `audit` | **M8** — own module (owner decision 2026-11-22); Spec 008 approved 2026-12-16 (B-01–B-12); T03 backend merged 2026-12-17 (PR #43); T04 frontend merged 2026-12-17 (PR #44); T05 tests merged 2026-12-19 (PR #46, backend 536/frontend 426/E2E 11); T06 review/converge in progress 2026-12-20, tag M8-v1.0.0 on its merge commit |
+| `payments` | Online payment attempts, gateway integration, webhook handling, reconciliation into `billing` Payment records | `billing`, `audit` | **M9** — own module (owner decision 2026-11-22); Spec 010 **Approved** 2026-12-21 (OP-01–OP-11; gateways Easypaisa/JazzCash/bank transfer primary, Stripe card option; sandbox/fake adapter default OP-10); T03 backend in progress 2026-12-21 |
 | `audit` | Audit events (actor, action, target, timestamp, outcome, limited non-sensitive metadata) | `accounts` (actor) | P0 — shared, lands with M01 |
 | `reporting` | Role-specific dashboards and report queries (read-only aggregations over the other apps) | all read sources | **M10** — basic dashboard for MVP, advanced analytics later |
 
@@ -325,11 +325,11 @@ Full guide: `docs/deployment-guide.md`. Shape in brief:
   acceptance, and open decisions. They must be supplied or formally deferred
   before release planning (Phase 8). This architecture plan does not invent
   their content.
-- Modules M6 Laboratory (complete, tagged M6-v1.0.0), M7 Prescription
-  (complete, tagged M7-v1.0.0), M8 Billing (Spec 008 approved 2026-12-16,
-  B-01–B-12), M9 Online Payments and M10 Reporting are committed scope in
-  the module plan (owner decisions 2026-11-22) — M9–M10 still need their
-  own approved specs before implementation (Master Plan §4.4).
+- Modules M6 Laboratory, M7 Prescription and M8 Billing are complete and
+  tagged (M6/M7/M8-v1.0.0). M9 Online Payments: Spec 010 approved
+  2026-12-21 (OP-01–OP-11), M9-T02 merged (PR #49), M9-T03 backend in progress. M10 Reporting
+  is committed scope and still needs its approved spec before
+  implementation (Master Plan §4.4).
 - P2/future modules (nursing observations, inpatient/beds, pharmacy/
   inventory, portal/notifications) are out of scope unless explicitly
   approved.

@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "laboratory",
     "prescriptions",
     "billing",
+    "payments",
     "audit",
     "reporting",
 ]
@@ -184,3 +185,10 @@ REST_FRAMEWORK = {
     # Api-contract §1.3: page_size default 20, max 100.
     "PAGE_SIZE": 20,
 }
+
+# Online payments (Spec 010, OP-10): sandbox/fake gateway by default;
+# real merchant credentials come from the environment only.
+MEDICORE_PAYMENTS_GATEWAY_MODE = os.environ.get(
+    "MEDICORE_PAYMENTS_GATEWAY_MODE", "fake")
+MEDICORE_PAYMENTS_WEBHOOK_SECRET = os.environ.get(
+    "MEDICORE_PAYMENTS_WEBHOOK_SECRET", "sandbox-only-not-a-real-secret")

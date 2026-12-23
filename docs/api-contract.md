@@ -429,20 +429,23 @@ Audit events: `invoice.create`, `invoice.void`, `invoice.refund`,
 carries ids, invoice/receipt numbers, MRN, status, and amounts as
 decimal strings only, never reason text or transaction references.
 
-## 12a. `/api/online-payments/` — Online Payments **[M9]** (Spec 010, draft)
+## 12a. `/api/online-payments/` — Online Payments **[M9]** (Spec 010, approved 2026-12-21 OP-01–OP-11)
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `POST /api/online-payments/` | Billing, Admin | `{ invoice, amount }` | `201` OnlinePayment (Initiated) with gateway reference and payment link. Rejected (`400`) if the amount exceeds the outstanding balance or the invoice is Paid/Voided/Refunded. |
-| `GET /api/online-payments/` | Billing, Admin | `?invoice=&status=&page=` | Paginated online payments. |
+| `POST /api/online-payments/` | Billing, Admin | `{ invoice, amount, gateway }` | `201` OnlinePayment (Initiated) with gateway reference, payment link, `expires_at` (24h, OP-04). Gateway picked at initiation: Easypaisa / JazzCash / Bank Transfer / Card (OP-07); partial amount allowed (OP-11); initiating expires any previous active payment for the invoice (re-issue). Rejected (`400`) if over balance, non-positive/3dp, or invoice Paid/Voided/Refunded. |
+| `GET /api/online-payments/` | Billing, Admin | `?invoice=&status=&gateway=&page=` | Paginated online payments, newest first; lazy 24h expiry applied. |
 | `GET /api/online-payments/{id}/` | Billing, Admin | — | `200` OnlinePayment object with status history. |
-| `POST /api/online-payments/webhook/` | Gateway (signature-verified, no session auth) | Gateway callback payload | Gateway's expected acknowledgement. Unverified → `401`/`403`, nothing recorded. A verified success creates a Spec 008 Payment (method Online) and updates the invoice in one transaction; a duplicate event id is ignored. |
-| `POST /api/online-payments/{id}/refund/` | Admin | `{ "reason": "..." }` | `200` OnlinePayment (Refunded) once the gateway confirms the refund (Spec 010 OQ-010-4). Audited. |
+| `POST /api/online-payments/webhook/` | Gateway (HMAC-verified, no session auth) | Canonical callback `{ event_id, gateway_reference, status, amount, paid_at?, failure_reason? }`, `X-MediCore-Signature` HMAC-SHA256 | Unverified → `401`, nothing recorded. Verified success creates a Spec 008 Payment (method = chosen gateway, RCPT receipt OP-06, `recorded_by` null) and updates the invoice in one transaction; duplicate event id → `200` no-op (OP-05); amount mismatch → `400`; unknown reference → `404`; dispute flags Admin-visible only (OP-09). |
+| `POST /api/online-payments/{id}/simulate/` | Billing, Admin (sandbox/fake mode only) | `{ outcome: succeeded\|failed\|dispute }` | Drives the same signed reconciliation path for demo/E2E (OP-10); `404` outside fake mode. |
+| `POST /api/online-payments/{id}/refund/` | Admin only (OP-03) | `{ "reason": "...", "reference?": "..." }` | `200` OnlinePayment (Refunded): full refund only, Paid online payment + Paid invoice, Spec 008 Refund created in the same transaction. Audited. |
 
-No card data ever enters MediCore; sandbox/test mode only outside
-production; gateway credentials from environment only. Gateway choice is
-Spec 010 OQ-010-1 (JazzCash, Easypaisa, Stripe, or bank transfer — owner
-picks).
+No card data ever enters MediCore; v1 runs sandbox/test mode with a fake
+gateway adapter by default (OP-10), credentials from environment only.
+No fee is added or shown (OP-01) and no settlement field/date exists
+(OP-02); currency PKR constant (OP-08). No `PUT`/`PATCH`/`DELETE` (405);
+denied roles generic `403`, unauthenticated `401` on staff endpoints.
+Contract converged in M9-T02; backend implemented in M9-T03 (branch `m9-t03-backend`): responses carry invoice number/status, patient id/MRN/name, `sandbox` flag, reconciled payment/receipt and audit history; webhook answers duplicate/conflict `200`, amount mismatch `400`, unknown reference `404`, unverified `401`.
 
 ## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, draft)
 
