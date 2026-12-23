@@ -135,6 +135,8 @@ def reconcile_signed(raw_body, signature):
         payload = json.loads(raw_body.decode() or "{}")
     except (ValueError, UnicodeDecodeError):
         return 400, {"detail": "Malformed callback payload."}
+    if not isinstance(payload, dict):
+        return 400, {"detail": "Malformed callback payload."}
     return reconcile(payload)
 
 
