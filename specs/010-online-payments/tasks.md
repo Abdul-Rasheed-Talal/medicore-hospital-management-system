@@ -228,7 +228,13 @@ email/SMS link sending, partial refunds, settlement/fee displays.
 
 New features beyond gap fixes; real gateway integration; load testing.
 
-## M9-T06 — Review + converge, then tag M9-v1.0.0
+## M9-T06 — Review + converge, then tag M9-v1.0.0 — DONE 2026-12-24
+
+Spec 010 verified (US1–US3, FR-001–FR-019, SC-001–SC-006,
+OP-01–OP-11); judgement calls 1–8 confirmed; two gaps fixed
+test-first in `backend/payments/tests/test_m9_t06_review.py`
+(out-of-order failure callback after a final state; future gateway
+paid_at). Tag `M9-v1.0.0` on this task's upstream merge commit.
 
 **Type**: docs/review
 

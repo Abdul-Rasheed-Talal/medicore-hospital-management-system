@@ -4,7 +4,9 @@
 
 **Input**: Feature specification from `./spec.md`
 
-**Status**: Converged in M9-T02 with the implemented codebase (upstream
+**Status**: Implemented M9-T03–T06; T06 review/converge 2026-12-24,
+module complete, tagged M9-v1.0.0 on the T06 merge commit. Converged
+in M9-T02 with the implemented codebase (upstream
 main `eb561d0`, M8 complete/tagged M8-v1.0.0). Spec 010 was **APPROVED
 2026-12-21** (OP-01–OP-11 as proposed, resolving OQ-010-2–OQ-010-10;
 gateways OQ-010-1 resolved 2026-11-22). This plan is the implementation

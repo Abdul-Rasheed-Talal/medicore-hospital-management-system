@@ -21,6 +21,15 @@ Judgement calls (for M9-T06 review):
 8. Duplicate/conflict callbacks answer 200 (gateway should stop
    retrying); amount mismatch 400, unknown reference 404,
    unverified 401 — audited, nothing recorded.
+9. (T06) Out-of-order failure after a final state (Paid/Refunded/
+   Failed) is an audited conflict changing nothing; it must not
+   overwrite gateway_event_id or store a failure_reason on a Paid
+   record. Failure after Expired still leaves Expired (call 4).
+10. (T06) A future gateway paid_at reconciles at server time, so
+    no future-dated Payment/receipt is created (Spec 008 rule).
+
+Calls 1-8 confirmed in the M9-T06 review against Spec 010
+US1-US3 / FR-001-FR-019 / SC-001-SC-006 / OP-01-OP-11.
 """
 
 import json
@@ -188,6 +197,19 @@ def reconcile(payload):
                              target=locked, metadata=_meta(locked, event_id=event_id))
                 return 200, {"detail": "Dispute recorded.", "status": locked.status}
             if outcome == "failed":
+                if locked.status in (OnlinePayment.Status.PAID,
+                                     OnlinePayment.Status.REFUNDED,
+                                     OnlinePayment.Status.FAILED):
+                    # Out-of-order failure after a final state (T06):
+                    # audited conflict, nothing changes — in particular
+                    # gateway_event_id (FR-004 idempotency key) and any
+                    # stored failure_reason are preserved.
+                    record_event(actor=None, action="online_payment.conflict",
+                                 target=locked,
+                                 metadata=_meta(locked, event_id=event_id,
+                                                result="failure_after_final"))
+                    return 200, {"detail": "Payment already final; conflict audited.",
+                                 "status": locked.status}
                 if locked.status == OnlinePayment.Status.INITIATED:
                     locked.status = OnlinePayment.Status.FAILED
                     locked.failure_reason = str(payload.get("failure_reason") or "")[:2000]
@@ -215,6 +237,10 @@ def reconcile(payload):
             paid_at = parse_datetime(str(payload.get("paid_at") or "")) or timezone.now()
             if timezone.is_naive(paid_at):
                 paid_at = timezone.make_aware(paid_at, timezone.get_current_timezone())
+            if paid_at > timezone.now():
+                # Future gateway timestamp (T06): Spec 008 rejects
+                # future payment dates; reconcile at server time.
+                paid_at = timezone.now()
             payment = Payment.objects.create(
                 invoice=invoice, amount=locked.amount, method=locked.gateway,
                 reference=locked.gateway_reference,

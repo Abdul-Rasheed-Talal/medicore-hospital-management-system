@@ -4,7 +4,9 @@
 
 **Created**: 2026-11-22
 
-**Status**: APPROVED 2026-12-21 (owner approved decisions OP-01–OP-11 as
+**Status**: APPROVED 2026-12-21; IMPLEMENTED — M9 complete, T06 review
+2026-12-24, tagged M9-v1.0.0 on the T06 merge commit (owner approved
+decisions OP-01–OP-11 as
 proposed, resolving OQ-010-2–OQ-010-10; gateway choice OQ-010-1 was
 resolved 2026-11-22; recorded in Decisions below).
 **Committed module M9.** The owner decided on 2026-11-22 that Prescription,
