@@ -447,22 +447,35 @@ No fee is added or shown (OP-01) and no settlement field/date exists
 denied roles generic `403`, unauthenticated `401` on staff endpoints.
 Contract converged in M9-T02; backend implemented in M9-T03 (branch `m9-t03-backend`): responses carry invoice number/status, patient id/MRN/name, `sandbox` flag, reconciled payment/receipt and audit history; webhook answers duplicate/conflict `200`, amount mismatch `400`, unknown reference `404`, unverified `401`.
 
-## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, approved 2026-12-25 DR-01–DR-09; endpoint shapes converged in M10-T02)
+## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, approved 2026-12-25 DR-01–DR-09; shapes converged in M10-T02 plan)
 
-Read-only. Every report respects the caller's role permissions; totals must
-reconcile with source records (Master Plan M10).
+Read-only; no write methods (405). Registry-driven, deny-by-default:
+unknown slug `404`, known slug + wrong role generic `403`,
+unauthenticated `401`, validation `400` field errors. Totals are
+computed from the same filtered queryset as rows and reconcile with
+source records. Periods: `range=today|7d|30d|custom` (+ `date_from`/
+`date_to` for custom, inclusive whole Asia/Karachi days, 366-day cap);
+resolved period echoed in every response. Patient identifiers are name
++ MRN only; no endpoint or export returns national_id, phone, or date of
+birth (DR-06); money figures are Billing/Admin only (DR-02).
 
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
-| `GET /api/reports/dashboard/` | Authenticated | — | `200` role-specific summary: today's appointments, pending tasks, counts the role may see. Shape is role-dependent and defined by the reporting spec. |
-| `GET /api/reports/appointments/` | Receptionist, Admin (department is an Admin filter, DR-03) | `?department=&date_from=&date_to=&status=` | `200` aggregated appointment summary for the period. |
-| `GET /api/reports/billing/` | Billing, Admin | `?date_from=&date_to=` | `200` invoiced / paid / outstanding totals (Decimal strings). |
-| `GET /api/reports/lab/` | Lab Technician, Admin | `?date_from=&date_to=&status=` | `200` request/result counts by status. |
+| `GET /api/reports/dashboard/` | Any authenticated role | `?range=&date_from=&date_to=` (default today) | `200 {role, generated_at, period, sections}` — only authorised sections present (absent, never zero, when denied); counts + report link hints, no patient rows |
+| `GET /api/reports/` | Any authenticated role | — | `200 {results: [{slug, title, description, filters, exportable}]}` — only reports the caller's role may run (Pharmacist: empty) |
+| `GET /api/reports/{slug}/` | Registry roles per slug (`appointments`, `registrations`, `encounters`, `lab`, `prescriptions`, `invoices`, `payments`, `refunds`) | `?range=&date_from=&date_to=&status=&department=&method=&route=&page=&page_size=` | `200 {report, period, filters_applied, totals, count, next, previous, results}` — totals from the same filtered queryset; Admin encounters/prescriptions aggregate-only (`results: []`) |
+| `GET /api/reports/financial/` | Billing, Admin | `?range=&date_from=&date_to=` (default 30d) | `200` DR-02 block: collections cash (counter/manual) vs online split + total + by-method, refunds total (never netted), failed-in-period / pending-now online counts, outstanding + invoices-by-status current snapshots with `as_of`; decimal strings, `currency: "PKR"` |
+| `GET /api/reports/{slug}/export/` | Registry roles per slug (incl. `financial`) | Same filter params, pagination ignored | `200 text/csv` attachment (UTF-8 BOM, `#` preamble with generated-at/period/filters), max 10,000 rows else `400`; download-only, never stored, audit-logged (DR-04/DR-05) |
 
-Exports are CSV only, download-only and never stored, role-checked and
-audit-logged (DR-04/DR-05). No report endpoint or export returns
-national_id, phone, or date of birth; patient identifiers are name + MRN
-only (DR-06), and money figures are Billing/Admin only (DR-02).
+Cash/online bucketing (pinned M10-T02): **online** = a `billing.Payment`
+linked from an `OnlinePayment` row; **cash** = every other (Spec 008
+counter) payment, including counter Card/Easypaisa/JazzCash/Bank
+Transfer. Method alone and `recorded_by IS NULL` are never the test.
+`status` must match the report's exact enum else `400`; `department`
+is Admin-only on `appointments`/`encounters`, else `400`. Exports and
+sensitive views (`financial`/`payments`/`invoices`/`refunds`) write
+`report.export` / `report.view` audit events (filters + row count only,
+no identifiers).
 
 ## 14. Audit access
 
