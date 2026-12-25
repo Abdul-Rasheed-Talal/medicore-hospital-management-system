@@ -447,7 +447,7 @@ No fee is added or shown (OP-01) and no settlement field/date exists
 denied roles generic `403`, unauthenticated `401` on staff endpoints.
 Contract converged in M9-T02; backend implemented in M9-T03 (branch `m9-t03-backend`): responses carry invoice number/status, patient id/MRN/name, `sandbox` flag, reconciled payment/receipt and audit history; webhook answers duplicate/conflict `200`, amount mismatch `400`, unknown reference `404`, unverified `401`.
 
-## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, draft)
+## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, approved 2026-12-25 DR-01–DR-09; endpoint shapes converged in M10-T02)
 
 Read-only. Every report respects the caller's role permissions; totals must
 reconcile with source records (Master Plan M10).
@@ -455,13 +455,14 @@ reconcile with source records (Master Plan M10).
 | Method & path | Permission | Request | Response |
 |---|---|---|---|
 | `GET /api/reports/dashboard/` | Authenticated | — | `200` role-specific summary: today's appointments, pending tasks, counts the role may see. Shape is role-dependent and defined by the reporting spec. |
-| `GET /api/reports/appointments/` | Receptionist, Admin, Department Manager (own department) | `?department=&date_from=&date_to=&status=` | `200` aggregated appointment summary for the period. |
+| `GET /api/reports/appointments/` | Receptionist, Admin (department is an Admin filter, DR-03) | `?department=&date_from=&date_to=&status=` | `200` aggregated appointment summary for the period. |
 | `GET /api/reports/billing/` | Billing, Admin | `?date_from=&date_to=` | `200` invoiced / paid / outstanding totals (Decimal strings). |
 | `GET /api/reports/lab/` | Lab Technician, Admin | `?date_from=&date_to=&status=` | `200` request/result counts by status. |
 
-Exports (CSV/PDF), if approved, are a separate decision — see OQ-6. No
-report endpoint returns full national_id values or unnecessary patient
-identifiers.
+Exports are CSV only, download-only and never stored, role-checked and
+audit-logged (DR-04/DR-05). No report endpoint or export returns
+national_id, phone, or date of birth; patient identifiers are name + MRN
+only (DR-06), and money figures are Billing/Admin only (DR-02).
 
 ## 14. Audit access
 
@@ -501,9 +502,10 @@ list in §14.2).
 - **OQ-5 — Billing approvals.** Who may void an invoice (Billing alone, or
   Admin approval required?) and whether partial refunds exist are not
   decided; the billing spec must define them.
-- **OQ-6 — Report exports.** Whether reports are exportable (CSV/PDF),
-  and who may export them, is not decided; the reporting spec must define
-  it, including protection of downloaded reports (Master Plan §12.3).
+- **OQ-6 — Report exports. RESOLVED 2026-12-25 (M10-T01, Spec 009
+  DR-04/DR-05/DR-06):** CSV only, download-only and never stored,
+  role-checked and audit-logged; identifiers name + MRN only, never
+  CNIC/B-Form, phone, or date of birth. See §13 as amended.
 - **OQ-7 — Walk-in encounters without an appointment. RESOLVED 2026-12-03
   (M5-T01, Spec 005 E-09):** walk-in recording by the Receptionist IS the
   approval in v1; the Doctor accepts by starting the encounter
