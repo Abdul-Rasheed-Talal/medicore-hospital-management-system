@@ -87,8 +87,15 @@ function ResultCorrectionForm({
   // Prefill from the result's current value for the chosen field —
   // but only when a DIFFERENT result loads or the field changes
   // (judgement call #1). A refetch of the same result must not wipe
-  // typed-but-unsaved text.
-  const synced = useRef<{ id: string; field: LabResultField } | null>(null)
+  // typed-but-unsaved text. The ref starts synced to the initial
+  // result/field (useState already prefilled from it): re-syncing
+  // on mount would restore the prefill over a clear that lands
+  // before the passive effect flushes — the flake that sent
+  // new_value "5.25.4" in post-merge main CI 2026-12-24.
+  const synced = useRef<{ id: string; field: LabResultField }>({
+    id: result.id,
+    field,
+  })
   useEffect(() => {
     if (
       synced.current?.id === result.id &&
