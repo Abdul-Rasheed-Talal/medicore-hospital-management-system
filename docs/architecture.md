@@ -328,8 +328,8 @@ Full guide: `docs/deployment-guide.md`. Shape in brief:
 - Modules M6 Laboratory, M7 Prescription, M8 Billing and M9 Online
   Payments are complete and tagged (M6/M7/M8/M9-v1.0.0; M9 T06 review
   2026-12-24). M10 Reporting
-  is committed scope and still needs its approved spec before
-  implementation (Master Plan §4.4).
+  spec (009) is approved 2026-12-25 (DR-01–DR-09); implementation waits
+  for the M10-T02 plan/tasks round (Master Plan §4.4).
 - P2/future modules (nursing observations, inpatient/beds, pharmacy/
   inventory, portal/notifications) are out of scope unless explicitly
   approved.

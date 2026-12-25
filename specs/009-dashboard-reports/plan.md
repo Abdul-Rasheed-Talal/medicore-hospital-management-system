@@ -4,12 +4,11 @@
 
 **Input**: Feature specification from `./spec.md`
 
-**Status**: Draft — **P1 CANDIDATE, NOT APPROVED.** Dashboard and reports
-are a P1 Candidate (Master Plan §4.2, §6 M10) scheduled for Phase 7
-(Weeks 20–22), after the Phase 6 supporting module is chosen and stable.
-This plan describes how the spec *would* be implemented once the owner
-approves the spec and answers its Open Questions (OQ-009-1–OQ-009-8).
-No implementation work may start before then.
+**Status**: Spec APPROVED 2026-12-25 (DR-01–DR-09, resolving
+OQ-009-1–OQ-009-8; M10-T01). This plan is still the 2026-11-22 draft:
+converging it with the approved spec and the built M1–M9 codebase, and
+writing tasks.md, is M10-T02. No implementation work may start before
+M10-T02.
 
 ## Summary
 
@@ -85,9 +84,9 @@ thousands of source records in demo data
 
 ```text
 specs/009-dashboard-reports/
-├── spec.md              # Feature specification (DRAFT candidate — not approved)
+├── spec.md              # Feature specification (APPROVED 2026-12-25, DR-01–DR-09)
 └── plan.md              # This file
-└── tasks.md             # Phase 2 output (NOT created yet — only after spec approval)
+└── tasks.md             # M10-T02 output (not created yet)
 ```
 
 ### Source Code (repository root)
