@@ -370,7 +370,9 @@ describe('LabRequestDetailPage — corrections (US3-1, FR-015c, L-12)', () => {
     )
     // The correction form prefills the current value; clear it first.
     const valueInput = screen.getByLabelText('Corrected value')
+    await waitFor(() => expect(valueInput).toHaveValue('5.2'))
     await user.clear(valueInput)
+    await waitFor(() => expect(valueInput).toHaveValue(''))
     await user.type(valueInput, '5.4')
     await user.type(
       screen.getByLabelText('Reason for the correction'),
