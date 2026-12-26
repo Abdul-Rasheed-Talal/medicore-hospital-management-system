@@ -1,4 +1,7 @@
-# Reporting app shell — authorized summaries and report queries
-# (Master Plan §10.4). No models or views yet: reports are a P1
-# candidate and need their own approved spec. Do not add report logic
-# here without that spec.
+"""Reporting stores nothing (Spec 009, M10-T03).
+
+Dashboards, reports and CSV exports are computed at request time
+from source records (FR-004); there is no reporting model and no
+migration. The export audit trace reuses ``audit.AuditEvent``
+(DR-05) — the audit record is the only trace of an export.
+"""

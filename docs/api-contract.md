@@ -447,7 +447,7 @@ No fee is added or shown (OP-01) and no settlement field/date exists
 denied roles generic `403`, unauthenticated `401` on staff endpoints.
 Contract converged in M9-T02; backend implemented in M9-T03 (branch `m9-t03-backend`): responses carry invoice number/status, patient id/MRN/name, `sandbox` flag, reconciled payment/receipt and audit history; webhook answers duplicate/conflict `200`, amount mismatch `400`, unknown reference `404`, unverified `401`.
 
-## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, approved 2026-12-25 DR-01–DR-09; shapes converged in M10-T02 plan)
+## 13. `/api/reports/` — Dashboards and reports **[M10]** (Spec 009, approved 2026-12-25 DR-01–DR-09; shapes converged in M10-T02 plan; backend implemented M10-T03 2026-12-26, branch `m10-t03-backend`)
 
 Read-only; no write methods (405). Registry-driven, deny-by-default:
 unknown slug `404`, known slug + wrong role generic `403`,
