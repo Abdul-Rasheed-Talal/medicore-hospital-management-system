@@ -83,8 +83,11 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env             # then fill in real local values
 python manage.py migrate         # applies all migrations; must work from fresh
-python manage.py createsuperuser # admin account for Django admin / first login
-python manage.py seed_demo_data  # synthetic demo data only — see §6
+# Demo install: seed synthetic data (creates one user per role,
+# including the demo Admin). It refuses a non-empty database, so
+# do NOT create an admin first.
+MEDICORE_DEMO_PASSWORD='<choose-a-demo-password>' python manage.py seed_demo_data
+# Non-demo install instead: python manage.py create_first_admin --username admin
 python manage.py runserver       # http://localhost:8000
 ```
 
@@ -119,22 +122,28 @@ exists is OQ-5.
 
 ## 6. Seed data (synthetic only)
 
-- Command (name provisional — the implementation must provide it):
-  `python manage.py seed_demo_data`.
-- Seeds: roles and permissions, departments, a small staff set (one user
-  per role), a handful of synthetic patients (with invented 13-digit
-  national_id values), appointments, and (once those modules exist) an
-  encounter, lab request, and invoice — enough to demonstrate WF-01–WF-04.
+- Command (implemented M11-T03, Spec 011 VR-03):
+  `MEDICORE_DEMO_PASSWORD='<choose-a-demo-password>' python manage.py seed_demo_data`
+  (`--password` also accepted; `--volume N` adds N synthetic
+  patients/appointments for performance checks).
+- Seeds: role groups, departments, service catalog, one user per
+  role (7: `demo_admin`, `demo_doctor`, `demo_nurse`,
+  `demo_receptionist`, `demo_lab`, `demo_pharmacist`, `demo_billing`),
+  synthetic patients (invented 13-digit national_id values), and one
+  complete journey — appointment, encounter, lab request with result,
+  prescription, paid invoice and payment — dated relative to the run
+  day so dashboards are non-empty whenever the demo runs.
 - **All seeded patient data is synthetic.** Never seed real patient
-  records. Seeded data must be reset reproducibly before demonstrations
-  (Master Plan §16.1): re-run the seed on a fresh database, or provide a
-  `flush + seed` procedure documented with the command.
-- The seed command is idempotent or refuses to run on a non-empty database
-  — whichever the implementation chooses, it must be documented with the
-  command; silently duplicating seed data on a second run is a bug.
-- Demo accounts and their passwords are documented only in the demo run
-  sheet (not in this guide, not in the repository) and use obviously
-  non-production passwords.
+  records. Reset before demonstrations (Master Plan §16.1): flush or
+  drop the database, run `migrate`, re-run the seed.
+- The seed **refuses a non-empty database** (any existing user or
+  patient) with a clear message; it never duplicates or overwrites
+  records. Do not run `createsuperuser`/`create_first_admin` before
+  seeding a demo.
+- The demo password comes from the environment/argument at runtime,
+  is printed once to the operator, and is documented only in the
+  demo run sheet (not in this guide, not in the repository). It is
+  never defaulted in code.
 
 ## 7. Backup and restore
 

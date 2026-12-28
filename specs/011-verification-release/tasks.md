@@ -8,19 +8,22 @@ upstream main, cross-fork PR, merge only all 4 CI green, verify
 post-merge main CI exact merge commit, sync fork.
 
 ## M11-T01 — Spec (done 2026-12-27, PR #61, merge cbc9c0c)
-## M11-T02 — Plan/tasks (this PR, docs only)
+## M11-T02 — Plan/tasks (done 2026-12-28, PR #62, merge 26e456a)
 
 ## M11-T03 — Seed + drills (VR-03, VR-10)
-- [ ] `seed_demo_data`: 7 role users, setup, synthetic patients,
+- [x] `seed_demo_data`: 7 role users, setup, synthetic patients,
       full journey, relative-to-today dates, env/arg passwords
       never committed, refuses non-empty DB, `--volume` flag
-- [ ] Seed tests: refusal/idempotent, role count, journey,
+- [x] Seed tests: refusal/idempotent, role count, journey,
       money Billing/Admin only
-- [ ] Fresh-install drill clean env + empty Postgres, docs-only;
-      fix undocumented steps in docs same PR
-- [ ] Backup/restore drill pg_dump → scratch → sign-in, key-pairing
-      note recorded
-- [ ] Evidence recorded (command, date, outcome) in verification
+- [x] Fresh-install drill clean env, docs-only (SQLite fallback
+      executed 2026-12-28; Postgres variant documented, pending a
+      Docker/Postgres machine — see docs/verification-report.md);
+      undocumented step fixed in docs same PR
+- [x] Backup/restore drill scratch → sign-in, key-pairing note
+      recorded (SQLite executed; pg_dump variant documented,
+      pending Postgres machine — verification report)
+- [x] Evidence recorded (command, date, outcome) in verification
       report file
 
 ## M11-T04 — Security + performance + a11y (VR-05/06/07)
