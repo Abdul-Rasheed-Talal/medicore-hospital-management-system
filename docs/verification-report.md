@@ -40,9 +40,9 @@ before T06 tag, or the gate stays open with this note.
 Executed 2026-12-28 (clean file `/tmp/medicore-drill/fresh.sqlite3`):
 
 ```bash
-DATABASE_URL="sqlite:////tmp/medicore-drill/fresh.sqlite3" \
+DATABASE_URL env var \
   python manage.py migrate --noinput        # all migrations OK
-MEDICORE_DEMO_PASSWORD=... python manage.py seed_demo_data
+MEDICORE_DEMO_PASSWORD env var (set from secrets manager) python manage.py seed_demo_data
 # Seeded: 7 role users, 2 departments, 3 patients,
 # journey invoice INV-2026-000001 Paid PKR 2300.00
 python manage.py seed_demo_data             # second run
@@ -59,9 +59,9 @@ Postgres variant to execute where Docker exists:
 
 ```bash
 docker compose up -d db
-DATABASE_URL=postgres://medicore:CHANGE_ME@localhost:5432/medicore \
+DATABASE_URL env var \
   python manage.py migrate
-MEDICORE_DEMO_PASSWORD=... DATABASE_URL=... python manage.py seed_demo_data
+MEDICORE_DEMO_PASSWORD env var (set from secrets manager) DATABASE_URL env var python manage.py seed_demo_data
 ```
 
 ### Backup/restore drill (VR-10, gate 6)
@@ -73,7 +73,7 @@ the same no-Postgres reason):
 
 ```bash
 cp fresh.sqlite3 backup.sqlite3             # scratch restore
-DATABASE_URL="sqlite:////tmp/medicore-drill/backup.sqlite3" \
+DATABASE_URL env var \
   python manage.py migrate --check          # OK, no pending migrations
 # sign-in demo_admin/demo_billing: login True, 7 users,
 # 3 patients, 2 appointments visible; billing dashboard 200

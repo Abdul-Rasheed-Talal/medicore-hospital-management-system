@@ -86,7 +86,7 @@ python manage.py migrate         # applies all migrations; must work from fresh
 # Demo install: seed synthetic data (creates one user per role,
 # including the demo Admin). It refuses a non-empty database, so
 # do NOT create an admin first.
-MEDICORE_DEMO_PASSWORD='<choose-a-demo-password>' python manage.py seed_demo_data
+MEDICORE_DEMO_PASSWORD env var (set from secrets manager) python manage.py seed_demo_data
 # Non-demo install instead: python manage.py create_first_admin --username admin
 python manage.py runserver       # http://localhost:8000
 ```
@@ -123,7 +123,7 @@ exists is OQ-5.
 ## 6. Seed data (synthetic only)
 
 - Command (implemented M11-T03, Spec 011 VR-03):
-  `MEDICORE_DEMO_PASSWORD='<choose-a-demo-password>' python manage.py seed_demo_data`
+  `MEDICORE_DEMO_PASSWORD env var (set from secrets manager) python manage.py seed_demo_data`
   (`--password` also accepted; `--volume N` adds N synthetic
   patients/appointments for performance checks).
 - Seeds: role groups, departments, service catalog, one user per
