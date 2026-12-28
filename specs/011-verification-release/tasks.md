@@ -27,13 +27,13 @@ post-merge main CI exact merge commit, sync fork.
       report file
 
 ## M11-T04 — Security + performance + a11y (VR-05/06/07)
-- [ ] `check --deploy`, secrets scan, pip/npm audit, lockout
+- [x] `check --deploy`, secrets scan, pip/npm audit, lockout
       re-verify, error-response inspection
-- [ ] Perf: volume dataset Postgres, dashboard/report/search/
+- [x] Perf: volume dataset Postgres, dashboard/report/search/
       invoice timed vs 2s, pass/fail recorded
-- [ ] A11y/mobile manual walk + phone-width screenshots
+- [x] A11y/mobile manual walk + phone-width screenshots
       dashboard/reports/patient/invoice
-- [ ] Critical/High fixes only, re-checked; Medium/Low → limits
+- [x] Critical/High fixes only, re-checked; Medium/Low → limits
 
 ## M11-T05 — Docs + Playwright (VR-04/08/09/12)
 - [ ] README rewrite, per-role manual (admin folded in),

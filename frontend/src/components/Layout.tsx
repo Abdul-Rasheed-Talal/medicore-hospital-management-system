@@ -23,11 +23,11 @@ export default function Layout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
+        <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-2 px-4 py-1">
           <Link to="/" className="text-lg font-semibold tracking-tight">
             MediCore
           </Link>
-          <nav aria-label="Main" className="flex items-center gap-1">
+          <nav aria-label="Main" className="flex max-w-full items-center gap-1 overflow-x-auto">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/">Dashboard</Link>
             </Button>
@@ -78,7 +78,7 @@ export default function Layout() {
             )}
             {user ? (
               <>
-                <span className="px-2 text-sm text-muted-foreground">
+                <span className="hidden px-2 text-sm text-muted-foreground sm:inline">
                   {user.username} · {user.role}
                 </span>
                 <Button variant="ghost" size="sm" asChild>
