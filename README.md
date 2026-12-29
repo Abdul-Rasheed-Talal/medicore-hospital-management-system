@@ -1,171 +1,71 @@
 # MediCore — Hospital Management System
 
-**Status: Spec 001 (Patient Registration) and ADR-001 (stack) approved by the
-owner 2026-11-22. Application scaffold landed on `feat/medicore-scaffold`
-(backend + frontend shells, session auth, CI). No feature code yet — the
-Patient model and registration flow are the next PR.**
-The Master Plan itself remains a draft planning baseline.
-MediCore is a final-year academic project: a web-based Hospital Management System (HMS)
-for a single hospital organisation, built with Spec-Driven Development (SDD).
+Final-year academic project: a web-based Hospital Management System
+for a single hospital, built spec-first (Spec-Driven Development),
+module by module M0–M11. Modules M1–M10 are complete and tagged
+(`M1-v1.0.0` … `M10-v1.0.0`); M11 Verification/Release is in
+progress (seed, security/perf/a11y done; docs, release tag and
+Vercel deployment remain).
 
-> **Honest note:** MediCore is an **academic prototype**. It is not a certified
-> clinical system, not a production-ready hospital platform, and not a legally
-> compliant medical-record service. It must not be represented as one without the
-> required validation, security assessment, operational controls, and
-> jurisdiction-specific review. Development and demonstrations use **synthetic
-> patient data only** — never real patient records.
+> **Honest note:** academic prototype, synthetic patient data only.
+> Not a certified clinical system or production hospital platform.
+> See [known limits](docs/known-limits.md).
 
-## What it will do (planned MVP, P0)
+## What it does
 
-- Authentication and role-based access (RBAC, enforced on the backend)
-- Hospital setup: departments, staff, and service catalog basics
-- Patient registration and patient search, with a unique medical record number (MRN)
-- Appointment scheduling and status management
-- Encounter / visit record with notes and diagnosis fields
+- Auth + RBAC: exactly seven roles — Admin, Doctor, Nurse,
+  Receptionist, Lab Technician, Pharmacist, Billing. Money
+  figures Billing/Admin only.
+- Hospital setup: departments, staff, service catalog.
+- Patient registration with unique MRN, patient search.
+- Appointments, encounters, laboratory, prescriptions.
+- Billing: invoices, counter payments, receipts, refunds.
+- Online payments v1: sandbox/fake gateway, PKR, HMAC webhook,
+  Admin-only full refunds. No real settlement.
+- Dashboard + nine role-scoped reports, CSV download
+  (audit-logged, name + MRN only).
 
-Later candidates (P1, only if time and approval allow): prescriptions, billing,
-laboratory workflow, dashboards and reports. Out of scope unless explicitly
-approved: multi-hospital tenancy, clinical decision support, device/instrument
-integration, insurance claims, real payment settlement, pharmacy inventory,
-native mobile apps, and migration of real patient records.
+## Stack
 
-Source of scope: `MediCore_Project_Master_Plan_v1.0.pdf` (v1.0, 22 November 2026,
-draft planning baseline) and `.specify/memory/constitution.md` (v1.0.0, ratified
-2026-11-07). Where the plan and a feature specification disagree, the approved
-specification wins for that feature.
+React + TypeScript + Vite + Tailwind/shadcn frontend; Django 5.2
+LTS + DRF backend; PostgreSQL production, SQLite dev/E2E; session
+auth (HttpOnly cookie + CSRF), no JWT in v1; pytest, Vitest,
+Playwright. Backend 704 tests, frontend 510, E2E 15 at M11-T03.
 
-## Spec-Driven Development workflow
+## Run it (demo)
 
-Every significant feature follows this lifecycle, in order:
+Full steps: [deployment guide](docs/deployment-guide.md). Short
+version — backend from `backend/`:
 
-1. **Constitution** — governing principles (already ratified, v1.0.0)
-2. **Specify** — feature specification with actors, user stories, acceptance criteria
-3. **Clarify** — resolve ambiguities; no hidden assumptions
-4. **Plan** — architecture, data, APIs, security, test approach
-5. **Checklist** — quality, security, UX, and requirement completeness
-6. **Tasks** — ordered, testable implementation tasks
-7. **Analyze** — consistency across spec, plan, and tasks
-8. **Implement** — small changes, with tests
-9. **Converge** — verify implementation against the specification
-
-No implementation before an approved specification (Constitution Principle I).
-No agent — human or AI — may independently change the stack, the constitution,
-the approved scope, or bypass security/testing requirements. Such changes need
-explicit project-owner approval.
-
-Current state: **scaffold landed (branch `feat/medicore-scaffold`).** The first
-feature is `specs/001-patient-registration/` (spec + plan, **approved by the
-owner 2026-11-22**). The Patient model and registration flow are the next PR,
-built on this scaffold.
-
-## Stack — ACCEPTED 2026-11-22
-
-> The stack below was **accepted by the project owner on 2026-11-22**
-> (ADR-001). See ADR-001 for the rationale and the alternatives considered.
-> Auth strategy: Django session auth (secure HttpOnly cookie, CSRF), no JWT
-> in v1.
-
-| Layer | Technology |
-|---|---|
-| Frontend | React + TypeScript + Vite |
-| UI styling | Tailwind CSS + shadcn/ui |
-| Backend | Python + Django + Django REST Framework |
-| Database | PostgreSQL |
-| Testing | pytest / Django tests, Vitest + React Testing Library, Playwright |
-| Version control | Git + GitHub |
-| SDD | GitHub Spec Kit (`.specify/`) |
-
-## Repository layout (planned)
-
-```text
-.specify/            Spec Kit: constitution, templates, scripts, workflows
-docs/
-  adr/               Architecture Decision Records (ADR-001 confirms the stack)
-specs/
-  001-patient-registration/
-    spec.md          Feature specification (draft)
-    plan.md          Architecture plan (draft)
-    research.md      Phase 0 research
-    data-model.md    Patient data model sketch (draft)
-frontend/            React + TypeScript + Vite (scaffolded: layout, router,
-                     auth context, login shell; no feature pages yet)
-backend/             Django + DRF (scaffolded: settings split, accounts,
-                     audit, app shells; no Patient model yet)
-.github/workflows/   CI
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
 ```
 
-## Setup
+Set the `MEDICORE_DEMO_PASSWORD` environment variable from your
+secrets manager, then run `python manage.py seed_demo_data`
+(creates 7 role users + synthetic journey; refuses a non-empty
+database, so do not create an admin first), then
+`python manage.py runserver`. Frontend from `frontend/`:
+`npm install && npm run dev` (http://localhost:5173).
 
-Prerequisites: Python 3.12, Node 20 LTS (ADR-001). The scaffold was built
-and verified on Node 24 because Node 20 was not installed on the build
-machine — a patch-level/major-version note, not a stack change; CI still
-runs Node 20 LTS.
+Tests: `python -m pytest` in `backend/`, `npm test` and
+`npm run test:e2e` in `frontend/`.
 
-1. Clone the repository and copy the environment template:
+## Docs
 
-   ```bash
-   git clone https://github.com/abdulrasheed-tech/medicore-hospital-management-system.git
-   cd medicore-hospital-management-system
-   cp .env.example .env   # then fill in real values — never commit .env
-   ```
+- [User manual (per role)](docs/user-manual.md)
+- [Known limits](docs/known-limits.md)
+- [Verification report](docs/verification-report.md)
+- [Report alignment checklist](docs/report-alignment-checklist.md)
+- Specs `specs/001`–`specs/011`, architecture `docs/architecture.md`,
+  API contract `docs/api-contract.md`, ADRs `docs/adr/`
 
-2. Backend (Django + DRF, from `backend/`):
+## Workflow
 
-   ```bash
-   python -m venv .venv && source .venv/bin/activate   # or use any venv
-   pip install -r requirements.txt
-   python manage.py migrate        # SQLite by default; see step 3 for Postgres
-   python manage.py seed_roles     # create the 7 role groups (Admin … Billing)
-   python manage.py createsuperuser
-   python manage.py runserver      # http://localhost:8000
-   ```
+Spec before code, one module task at a time, cross-fork PR, merge
+only all 4 CI green, verify post-merge main CI, sync fork, tag
+per module. Never commit secrets or real patient data.
 
-   Tests: `python -m pytest` (from `backend/`). System check:
-   `python manage.py check`.
-
-3. PostgreSQL (optional for local dev, required as the primary database):
-
-   ```bash
-   docker compose up -d db
-   # in .env: DATABASE_URL=postgres://medicore:medicore@localhost:5432/medicore
-   cd backend && python manage.py migrate
-   ```
-
-   Without `DATABASE_URL` the backend falls back to SQLite
-   (`backend/db.sqlite3`) for local development only.
-
-4. Frontend (React + TypeScript + Vite, from `frontend/`):
-
-   ```bash
-   npm install
-   npm run dev        # http://localhost:5173 — /api is proxied to Django
-   ```
-
-   Tests: `npm test` (Vitest + React Testing Library). Typecheck:
-   `npx tsc --noEmit`. Production build: `npm run build`.
-
-5. Run both test suites; both must pass before any demo.
-
-Environment variables are documented in `.env.example`. Secrets, credentials,
-and private configuration must never be committed (Constitution Principle III).
-
-## Documentation
-
-- Constitution: `.specify/memory/constitution.md`
-- Master Plan: `MediCore_Project_Master_Plan_v1.0.pdf` (uploaded by the owner;
-  not stored in this repository — keep the copy with the project records)
-- Feature specs: `specs/`
-- Architecture decisions: `docs/adr/`
-
-## Contributing
-
-- Work on feature branches (`feature/NNN-short-name`), small coherent commits,
-  pull requests for review — even for a solo project.
-- Commit messages: `docs: …`, `feat: …`, `test: …`, `fix: …`
-- Review the staged diff before committing. Never commit `.env`, credentials,
-  real patient data, local databases, or generated dependencies.
-
-## License
-
-MIT — see `LICENSE`. The owner may change the licence; that is a decision for
-the owner/supervisor, not for a contributor.
+MIT — see `LICENSE`.
