@@ -36,10 +36,10 @@ post-merge main CI exact merge commit, sync fork.
 - [x] Critical/High fixes only, re-checked; Medium/Low → limits
 
 ## M11-T05 — Docs + Playwright (VR-04/08/09/12)
-- [ ] README rewrite, per-role manual (admin folded in),
+- [x] README rewrite, per-role manual (admin folded in),
       known-limits page, report alignment checklist
       (owner inputs: report draft, §§19–23, viva date)
-- [ ] Playwright retries CI 2 + trace/HTML artifact on failure
+- [x] Playwright retries CI 2 + trace/HTML artifact on failure
       (workflow change via browser route)
 
 ## M11-T06 — Review + dual tag (VR-11)
