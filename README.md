@@ -2,10 +2,9 @@
 
 Final-year academic project: a web-based Hospital Management System
 for a single hospital, built spec-first (Spec-Driven Development),
-module by module M0–M11. Modules M1–M10 are complete and tagged
-(`M1-v1.0.0` … `M10-v1.0.0`); M11 Verification/Release is in
-progress (seed, security/perf/a11y done; docs, release tag and
-Vercel deployment remain).
+module by module M0–M11. Modules M1–M11 are complete and tagged
+(`M1-v1.0.0` … `M11-v1.0.0`, plus whole-system `v1.0.0` on the
+M11 release commit). Vercel deployment (M11-T07) follows the tag.
 
 > **Honest note:** academic prototype, synthetic patient data only.
 > Not a certified clinical system or production hospital platform.
@@ -30,7 +29,7 @@ Vercel deployment remain).
 React + TypeScript + Vite + Tailwind/shadcn frontend; Django 5.2
 LTS + DRF backend; PostgreSQL production, SQLite dev/E2E; session
 auth (HttpOnly cookie + CSRF), no JWT in v1; pytest, Vitest,
-Playwright. Backend 704 tests, frontend 510, E2E 15 at M11-T03.
+Playwright. Backend 704 tests, frontend 510, E2E 15 (M11 release).
 
 ## Run it (demo)
 

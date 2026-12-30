@@ -14,8 +14,8 @@ report draft location, Master Plan sections 19–23, viva date.
       no real settlement claimed
 - [ ] Stack: React/TypeScript/Vite, Django/DRF, PostgreSQL,
       SQLite dev/E2E, Playwright
-- [ ] Test counts current (backend 704 after T03 seed tests;
-      recheck at T06) and CI described honestly
+- [ ] Test counts current (backend 704, frontend 510, E2E 15 at
+      M11 release, rechecked T06) and CI described honestly
 - [ ] Screenshots from seeded synthetic data only, no real patients
 - [ ] Known limits chapter mirrors docs/known-limits.md
 - [ ] Deployment chapter: local runbook now; Vercel only after

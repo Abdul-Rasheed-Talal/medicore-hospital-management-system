@@ -17,9 +17,9 @@ medical-record service without further validation and review.
   page 1 in places.
 - SQLite (dev/E2E/demo fallback) has concurrency limits; Postgres
   is the production database. Postgres fresh-install and
-  pg_dump/restore drills are documented but were not executed on
-  the verification VM (no Docker/Postgres) — see
-  verification-report.md; gate before release tag.
+  pg_dump/restore drills were executed 2026-12-29 on real
+  PostgreSQL 16.2 (embedded, synthetic data; not Docker Compose)
+  — see verification-report.md.
 - Invoices form overflows at phone width (Medium, T04 a11y pass);
   main navigation fixed, other screens checked clean at 390px.
 - npm audit could not run in the verification VM (policy-blocked);

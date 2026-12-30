@@ -17,12 +17,12 @@ post-merge main CI exact merge commit, sync fork.
 - [x] Seed tests: refusal/idempotent, role count, journey,
       money Billing/Admin only
 - [x] Fresh-install drill clean env, docs-only (SQLite fallback
-      executed 2026-12-28; Postgres variant documented, pending a
-      Docker/Postgres machine — see docs/verification-report.md);
+      executed 2026-12-28; Postgres variant executed 2026-12-29
+      on PostgreSQL 16.2 — see docs/verification-report.md);
       undocumented step fixed in docs same PR
 - [x] Backup/restore drill scratch → sign-in, key-pairing note
       recorded (SQLite executed; pg_dump variant documented,
-      pending Postgres machine — verification report)
+      executed 2026-12-29 — verification report)
 - [x] Evidence recorded (command, date, outcome) in verification
       report file
 
@@ -42,10 +42,11 @@ post-merge main CI exact merge commit, sync fork.
 - [x] Playwright retries CI 2 + trace/HTML artifact on failure
       (workflow change via browser route)
 
-## M11-T06 — Review + dual tag (VR-11)
-- [ ] Review vs Spec 011 FR-001–014 / SC-001–007 + gate §7 table
-- [ ] Record VR-02 override in spec + deployment guide
-- [ ] Tag `M11-v1.0.0` + `v1.0.0` same merge commit after main CI
+## M11-T06 — Review + dual tag (VR-11) (done 2026-12-30)
+- [x] Review vs Spec 011 FR-001–014 / SC-001–007 + gate §7 table
+      (verification-report.md M11-T06, verdict PASS)
+- [x] Record VR-02 override in spec + deployment guide
+- [x] Tag `M11-v1.0.0` + `v1.0.0` same merge commit after main CI
       green + fork synced; release notes = evidence summary
 
 ## M11-T07 — Vercel deployment (owner override, after T06 tag)
