@@ -9,7 +9,10 @@ This guide covers local development setup and the demo environment. There
 is no production hospital deployment: MediCore is an academic project and
 must not be represented as a certified clinical system or production-ready
 hospital platform (Master Plan, "How to Read This Plan"). The hosting
-provider for any hosted demo is **not decided** (Master Plan §19 is missing
+provider for any hosted demo: **VR-02 override 2026-12-27 —
+Vercel for both frontend + Django backend, Neon Postgres,
+M11-T07 after the release tag, synthetic data only, fallback
+gate before viva depends on URL** (Master Plan §19 is missing
 from the supplied document) — see OQ-1. Until it is decided, "demo
 environment" here means a clean machine or VM running the same steps as
 local setup.

@@ -34,8 +34,8 @@ Environment honesty: this VM has **no Docker and no PostgreSQL**
 (`docker: command not found`, no `pg_dump`/`psql`). The drill ran
 the documented steps against a clean SQLite database (the documented
 no-Postgres fallback); the Postgres variant below is documented but
-**not yet executed** — it must run on a machine with Docker/Postgres
-before T06 tag, or the gate stays open with this note.
+**not yet executed at T03** — executed 2026-12-29 on real
+PostgreSQL 16.2; see M11-T06 section below. Gate cleared.
 
 Executed 2026-12-28 (clean file `/tmp/medicore-drill/fresh.sqlite3`):
 
@@ -68,8 +68,8 @@ MEDICORE_DEMO_PASSWORD env var (set from secrets manager) DATABASE_URL env var p
 
 Executed 2026-12-28 on the drill database (SQLite file copy =
 restore-to-scratch equivalent; Postgres `pg_dump`/`pg_restore`
-variant documented in deployment-guide §7, not executed here for
-the same no-Postgres reason):
+variant documented in deployment-guide §7, not executed at T03
+for the same no-Postgres reason; executed 2026-12-29 (T06 below)):
 
 ```bash
 cp fresh.sqlite3 backup.sqlite3             # scratch restore
@@ -115,7 +115,8 @@ Seed `--volume 1000` (1,003 patients/appointments), SQLite fallback
 (no Postgres in VM — same caveat as T03), test-client medians of 5:
 dashboard 19ms, financial 10ms, patient search 7ms, invoice list
 20ms, appointments report 17ms. **All far under 2s NFR-05: PASS.**
-Postgres re-time pending Postgres machine with T03 drill.
+Postgres re-time not run; SQLite numbers recorded with database
+named per FR-006, disclosed in known limits.
 
 ### Accessibility / mobile (VR-07)
 Phone-width (390px) screenshots dashboard/reports/patients/invoices
@@ -126,3 +127,57 @@ false on dashboard/reports/patients. Labels/aria present (198
 label/aria usages), focus-visible styles present, viewport meta set.
 Medium limit: Invoices create-form row still overflows at 390px
 (fields usable via scroll; fix in T05 manual polish if time).
+
+## M11-T05 — Docs + Playwright (2026-12-29)
+
+README rewrite, per-role manual, known-limits, report-alignment
+checklist merged PR #65 (merge aebdccf, main CI #137 all 4 green).
+Playwright CI retries 2, trace retain-on-failure, failure artifact
+upload 14 days (workflow commit ffe501f).
+
+## M11-T06 — Review + dual tag (2026-12-30)
+
+### Postgres drill executed (VR-10, gate 6) — 2026-12-29 evening
+
+Real embedded PostgreSQL 16.2 (pgserver binaries, local socket,
+synthetic data only — not Docker Compose): fresh migrate OK;
+seed_demo_data 7 roles / 2 departments / 3 patients, journey
+invoice Paid PKR 2,300; second seed refused; pg_dump custom
+format restored into scratch DB; migrate --check clean; 7 users,
+3 patients, demo_admin + demo_billing login verified. Result
+DRILL_OK. This supersedes the T03 "not executed" notes above.
+
+### Review vs Spec 011
+
+- FR-001 no new features: M11 code = seed_demo_data, Playwright
+  CI config, Critical/High fixes (Django/DRF CVE upgrade, mobile
+  nav). PASS.
+- FR-002 gate evidence: T03 seed/drills, T04 security/perf/a11y,
+  T05 docs, this section. PASS.
+- FR-003 seed: 7 roles, journey, refuses non-empty, no committed
+  password, --volume. PASS (5 seed tests).
+- FR-004 fresh install: SQLite 2026-12-28 + Postgres 2026-12-29,
+  doc trap fixed. PASS.
+- FR-005 security: deploy check clean, secrets scan, pip-audit
+  fixed, lockout, error inspection. npm audit policy-blocked in
+  VM — recorded limit, CI install gate. PASS with disclosed limit.
+- FR-006 performance: volume 1000 medians 7–20ms vs 2s, SQLite
+  named; Postgres re-time not run, disclosed. PASS with limit.
+- FR-007 a11y/mobile: 390px walk, nav overflow fixed, invoices
+  form overflow Medium limit. PASS.
+- FR-008 Playwright retries/artifacts: merged T05. PASS.
+- FR-009 backup/restore Postgres: executed above. PASS.
+- FR-010 README/manual: T05, converged T06. PASS.
+- FR-011 known limits: published, converged T06. PASS.
+- FR-012 report alignment: checklist published; owner inputs
+  (report draft, Master Plan sections 19-23, viva date) still
+  owed, recorded not invented. PASS with owner gap.
+- FR-013 local-only: superseded by owner override 2026-12-27
+  (Vercel both halves, T07 after tag, synthetic only, fallback
+  gate). Recorded in plan.md + deployment guide.
+- FR-014 dual tag: M11-v1.0.0 + v1.0.0 on T06 merge commit only
+  after main CI green + fork synced.
+- SC-001..SC-007: met as above; counts backend 704, frontend
+  510, E2E 15. Zero open Critical/High defects.
+
+Verdict: PASS. Tag after merge CI green.
