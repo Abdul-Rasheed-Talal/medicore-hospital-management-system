@@ -1,0 +1,11 @@
+# MediCore backend — production/serverless dependencies only (M11-T07).
+# Slim set for the Vercel Python function bundle: no pytest.
+# CI and local development keep using requirements.txt (full set).
+# Python 3.12, Django 5.2 LTS.
+Django==5.2.20
+djangorestframework==3.18.3
+psycopg[binary]==3.2.4
+dj-database-url==2.3.0
+python-dotenv==1.2.2
+cryptography==50.0.2
+whitenoise==6.12.0

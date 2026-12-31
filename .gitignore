@@ -89,3 +89,7 @@ desktop.ini
 *.swp
 *.swo
 *~
+
+# Collected static (WhiteNoise / Vercel build, M11-T07)
+backend/staticfiles/
+.vercel/
