@@ -24,8 +24,10 @@ medical-record service without further validation and review.
   main navigation fixed, other screens checked clean at 390px.
 - npm audit could not run in the verification VM (policy-blocked);
   pip-audit ran and Django/DRF were upgraded (T04).
-- No hosted production deployment yet; Vercel deployment is M11-T07
-  after the release tag, synthetic data only, with a fallback gate
-  before any viva depends on the URL.
+- Hosted demo (M11-T07): Vercel serverless + Neon code is in the
+  repo (spike), synthetic data only, Hobby tier; live deployment
+  still needs the owner's Neon/Vercel environment values, and the
+  fallback gate applies before any viva depends on the URL. Cold
+  starts are expected on serverless; local runbook stays backup.
 - National-ID encryption keys must be backed up with the database
   backup pairing; losing them makes stored CNICs unreadable.

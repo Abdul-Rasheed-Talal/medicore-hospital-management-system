@@ -63,6 +63,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serves collected static (Django admin) in the
+    # serverless deployment (M11-T07); harmless in local dev.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -101,7 +104,9 @@ ASGI_APPLICATION = "medicore.asgi.application"
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
+        # Serverless + Neon pooler want 0 (set CONN_MAX_AGE=0 in
+        # Vercel); local/long-lived servers keep the 600s default.
+        conn_max_age=int(os.environ.get("CONN_MAX_AGE", "600")),
     )
 }
 
@@ -154,6 +159,13 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # --- Static files ------------------------------------------------------------
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
