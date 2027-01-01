@@ -9,7 +9,7 @@ import {
   createStaff,
   getStaffStatusHistory,
   listAllDepartments,
-  listStaff,
+  listAllStaff,
   listUsers,
   updateStaff,
   type Department,
@@ -58,7 +58,7 @@ vi.mock('@/lib/organization', async (importOriginal) => {
     createStaff: vi.fn(),
     getStaffStatusHistory: vi.fn(),
     listAllDepartments: vi.fn(),
-    listStaff: vi.fn(),
+    listAllStaff: vi.fn(),
     listUsers: vi.fn(),
     updateStaff: vi.fn(),
   }
@@ -128,7 +128,7 @@ function renderPage() {
 describe('StaffPage', () => {
   beforeEach(() => {
     currentUser = adminUser
-    vi.mocked(listStaff).mockReset().mockResolvedValue(staffPageAdmin)
+    vi.mocked(listAllStaff).mockReset().mockResolvedValue(staffPageAdmin.results)
     vi.mocked(listAllDepartments)
       .mockReset()
       .mockResolvedValue(departmentsPage.results)
@@ -154,7 +154,7 @@ describe('StaffPage', () => {
 
   it('hides mutation controls and contact details from non-Admin roles', async () => {
     currentUser = doctorUser
-    vi.mocked(listStaff).mockResolvedValue(staffPage)
+    vi.mocked(listAllStaff).mockResolvedValue(staffPage.results)
     renderPage()
     expect(await screen.findByText('Dr Ayesha Khan')).toBeInTheDocument()
     expect(screen.queryByText('New staff member')).not.toBeInTheDocument()

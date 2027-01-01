@@ -8,7 +8,7 @@ import type { SessionUser } from '@/context/AuthContext'
 import {
   createDepartment,
   deleteDepartment,
-  listDepartments,
+  listAllDepartments,
   updateDepartment,
 } from '@/lib/organization'
 
@@ -46,7 +46,7 @@ vi.mock('@/context/AuthContext', async (importOriginal) => {
 })
 
 vi.mock('@/lib/organization', () => ({
-  listDepartments: vi.fn(),
+  listAllDepartments: vi.fn(),
   createDepartment: vi.fn(),
   updateDepartment: vi.fn(),
   deleteDepartment: vi.fn(),
@@ -91,7 +91,7 @@ function renderPage() {
 describe('DepartmentsPage', () => {
   beforeEach(() => {
     currentUser = adminUser
-    vi.mocked(listDepartments).mockReset().mockResolvedValue(departmentsPage)
+    vi.mocked(listAllDepartments).mockReset().mockResolvedValue(departmentsPage.results)
     vi.mocked(createDepartment).mockReset()
     vi.mocked(updateDepartment).mockReset()
     vi.mocked(deleteDepartment).mockReset()

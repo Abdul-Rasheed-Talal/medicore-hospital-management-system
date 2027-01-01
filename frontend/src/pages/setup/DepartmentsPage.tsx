@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import {
   createDepartment,
   deleteDepartment,
-  listDepartments,
+  listAllDepartments,
   updateDepartment,
   type Department,
 } from '@/lib/organization'
@@ -46,10 +46,10 @@ export default function DepartmentsPage() {
     setLoading(true)
     setError(null)
     try {
-      const page = await listDepartments(
+      const all = await listAllDepartments(
         filter === 'all' ? undefined : { is_active: filter === 'active' },
       )
-      setDepartments(page.results)
+      setDepartments(all)
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Could not load departments.')
     } finally {

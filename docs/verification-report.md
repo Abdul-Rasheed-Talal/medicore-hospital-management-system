@@ -181,3 +181,16 @@ DRILL_OK. This supersedes the T03 "not executed" notes above.
   510, E2E 15. Zero open Critical/High defects.
 
 Verdict: PASS. Tag after merge CI green.
+
+## Non-deployment close-out (2027-01-01)
+
+Owner asked to complete all MediCore tasks other than deployment.
+Fixed: invoices phone-width overflow (wrapping MRN/service rows,
+scrollable line/list tables, inputs min-w-0/max-w-full); setup
+departments/services/staff lists fetch every page (were page 1);
+phone search + duplicate warning match 03xx <-> +923xx forms
+(unit test added). npm audit re-tried 2027-01-01: still
+policy-blocked (403) in this VM, recorded not hidden. Postgres
+perf re-time: not run (no Postgres in VM; SQLite medians stand,
+disclosed). Remaining owner-only: live Neon/Vercel deploy + env,
+viva date, report draft, Master Plan sections 19-23.

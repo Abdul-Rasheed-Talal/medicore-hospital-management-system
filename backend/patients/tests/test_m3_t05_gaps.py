@@ -427,3 +427,11 @@ def test_invalid_duplicate_decision_value_is_refused():
     )
     assert resp.status_code == 400, resp.content
     assert "decision" in resp.json()
+
+
+@pytest.mark.django_db
+def test_phone_variants_pk_local_international():
+    from patients.services import _phone_variants
+    assert "+923001234567" in _phone_variants("03001234567")
+    assert "03001234567" in _phone_variants("+923001234567")
+    assert "923001234567" in _phone_variants("03001234567")

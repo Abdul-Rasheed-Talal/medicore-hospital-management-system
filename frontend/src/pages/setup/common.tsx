@@ -5,7 +5,7 @@ import type { SessionUser } from '@/context/AuthContext'
 
 /** Tailwind classes for form inputs, matching LoginPage. */
 export const inputClassName =
-  'h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring'
+  'h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 export const selectClassName = inputClassName
 

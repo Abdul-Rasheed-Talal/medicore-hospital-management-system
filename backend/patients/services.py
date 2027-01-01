@@ -54,6 +54,11 @@ def _phone_variants(phone):
     variants = {phone, digits}
     if digits:
         variants.add("+" + digits)
+    # Pakistani local/international equivalence: 03xx… == +923xx…
+    if digits.startswith("0") and len(digits) == 11:
+        variants.update({"92" + digits[1:], "+92" + digits[1:]})
+    if digits.startswith("92") and len(digits) == 12:
+        variants.add("0" + digits[2:])
     return [v for v in variants if v]
 
 
