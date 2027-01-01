@@ -13,15 +13,16 @@ medical-record service without further validation and review.
 - Some report dates use documented proxies (e.g. failed payment by
   last update); outstanding/invoice status are current snapshots
   with an as-of time, not historical reconstructions.
-- Phone numbers are not fully normalised; setup lists paginate
-  page 1 in places.
+- Phone search/duplicate checks match Pakistani local (03xx) and
+  international (+923xx) forms of the same number; other formats
+  are matched as stored. Setup lists fetch every page.
 - SQLite (dev/E2E/demo fallback) has concurrency limits; Postgres
   is the production database. Postgres fresh-install and
   pg_dump/restore drills were executed 2026-12-29 on real
   PostgreSQL 16.2 (embedded, synthetic data; not Docker Compose)
   — see verification-report.md.
-- Invoices form overflows at phone width (Medium, T04 a11y pass);
-  main navigation fixed, other screens checked clean at 390px.
+- Invoices form/tables are responsive at phone width (fixed
+  2027-01-01 close-out: wrapping rows, scrollable tables).
 - npm audit could not run in the verification VM (policy-blocked);
   pip-audit ran and Django/DRF were upgraded (T04).
 - Hosted demo (M11-T07): Vercel serverless + Neon code is in the

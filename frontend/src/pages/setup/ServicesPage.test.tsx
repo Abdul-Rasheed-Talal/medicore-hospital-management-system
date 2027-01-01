@@ -12,7 +12,7 @@ import {
   listAllDepartments,
   listAllServiceCategories,
   listAllVisitTypes,
-  listServices,
+  listAllServices,
   updateService,
 } from '@/lib/organization'
 
@@ -62,7 +62,7 @@ vi.mock('@/lib/organization', async (importOriginal) => {
     deleteVisitType: vi.fn(),
     listAllDepartments: vi.fn(),
     listAllServiceCategories: vi.fn(),
-    listServices: vi.fn(),
+    listAllServices: vi.fn(),
     listAllVisitTypes: vi.fn(),
     updateService: vi.fn(),
     updateServiceCategory: vi.fn(),
@@ -151,7 +151,7 @@ function renderPage() {
 describe('ServicesPage', () => {
   beforeEach(() => {
     currentUser = adminUser
-    vi.mocked(listServices).mockReset().mockResolvedValue(servicesPage)
+    vi.mocked(listAllServices).mockReset().mockResolvedValue(servicesPage.results)
     vi.mocked(listAllServiceCategories)
       .mockReset()
       .mockResolvedValue(categoriesPage.results)
@@ -282,11 +282,7 @@ describe('ServicesPage', () => {
         updated_at: '2026-11-26T00:00:00Z',
       },
     ])
-    vi.mocked(listServices).mockResolvedValue({
-      count: 1,
-      next: null,
-      previous: null,
-      results: [
+    vi.mocked(listAllServices).mockResolvedValue([
         {
           id: 1,
           name: 'X-ray',
@@ -299,8 +295,7 @@ describe('ServicesPage', () => {
           created_at: '2026-11-26T00:00:00Z',
           updated_at: '2026-11-26T00:00:00Z',
         },
-      ],
-    })
+      ])
     renderPage()
     expect(await screen.findByText('X-ray')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Edit' }))
@@ -315,7 +310,7 @@ describe('ServicesPage', () => {
 describe('ServicesPage — catalog price (Spec 008 B-12, M8-T04)', () => {
   beforeEach(() => {
     currentUser = adminUser
-    vi.mocked(listServices).mockReset().mockResolvedValue(servicesPage)
+    vi.mocked(listAllServices).mockReset().mockResolvedValue(servicesPage.results)
     vi.mocked(listAllServiceCategories)
       .mockReset()
       .mockResolvedValue(categoriesPage.results)

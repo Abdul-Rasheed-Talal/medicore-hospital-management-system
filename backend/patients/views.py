@@ -47,6 +47,7 @@ from .serializers import (
 )
 from .services import (
     DuplicateFound,
+    _phone_variants,
     change_patient_status,
     correct_patient,
     merge_patients,
@@ -100,7 +101,7 @@ class PatientViewSet(
             filters |= Q(full_name__icontains=term)
         digits = re.sub(r"\D", "", term)
         if digits:
-            filters |= Q(phone__in=[term, digits, "+" + digits])
+            filters |= Q(phone__in=_phone_variants(term))
         return qs.filter(filters)
 
     # -- Registration ---------------------------------------------------------

@@ -7,7 +7,7 @@ import {
   createStaff,
   getStaffStatusHistory,
   listAllDepartments,
-  listStaff,
+  listAllStaff,
   listUsers,
   roleLabel,
   updateStaff,
@@ -78,13 +78,13 @@ export default function StaffPage() {
     setLoading(true)
     setError(null)
     try {
-      const [staffPage, departments] = await Promise.all([
-        listStaff(filter === 'all' ? undefined : { status: filter }),
+      const [staff, departments] = await Promise.all([
+        listAllStaff(filter === 'all' ? undefined : { status: filter }),
         // The department picker needs the whole list, not just page 1
         // (M4-T05): a department past the first 20 could not be picked.
         listAllDepartments({ is_active: true }),
       ])
-      setStaff(staffPage.results)
+      setStaff(staff)
       setDepartments(departments)
       if (admin) {
         try {

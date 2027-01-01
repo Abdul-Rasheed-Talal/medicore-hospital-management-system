@@ -12,7 +12,7 @@ import {
   listAllDepartments,
   listAllServiceCategories,
   listAllVisitTypes,
-  listServices,
+  listAllServices,
   updateService,
   updateServiceCategory,
   updateVisitType,
@@ -296,9 +296,9 @@ export default function ServicesPage() {
     if (!hasLoadedRef.current) setLoading(true)
     setError(null)
     try {
-      const [servicesPage, categories, visitTypes, departments] =
+      const [services, categories, visitTypes, departments] =
         await Promise.all([
-          listServices(),
+          listAllServices(),
           // The reference lists feed the pickers (and the tab lists),
           // so they are fetched in full, not just page 1 (M4-T05): a
           // record past the first 20 could not be picked.
@@ -306,7 +306,7 @@ export default function ServicesPage() {
           listAllVisitTypes(),
           listAllDepartments({ is_active: true }),
         ])
-      setServices(servicesPage.results)
+      setServices(services)
       setCategories(categories)
       setVisitTypes(visitTypes)
       setDepartments(departments)

@@ -362,7 +362,7 @@ export default function InvoicesPage() {
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-1 text-sm font-medium">
             Patient MRN
-            <span className="flex gap-2">
+            <span className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={mrn}
@@ -460,7 +460,7 @@ export default function InvoicesPage() {
             </p>
           )}
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-medium">
               Service
               <select
                 value={pickerServiceId}
@@ -498,7 +498,7 @@ export default function InvoicesPage() {
               snapshotted onto the invoice.
             </p>
           ) : (
-            <table className="w-full text-left text-sm">
+            <div className="overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-sm">
               <thead>
                 <tr className="border-b">
                   <th className="py-2 pr-4 font-medium">Service</th>
@@ -577,7 +577,7 @@ export default function InvoicesPage() {
                   )
                 })}
               </tbody>
-            </table>
+            </table></div>
           )}
         </div>
 
@@ -686,7 +686,7 @@ export default function InvoicesPage() {
           <p className="mt-4 text-sm text-muted-foreground">
             {total} invoice{total === 1 ? '' : 's'} found.
           </p>
-          <table className="mt-2 w-full text-left text-sm">
+          <div className="overflow-x-auto"><table className="mt-2 w-full min-w-[36rem] text-left text-sm">
             <thead>
               <tr className="border-b">
                 <th className="py-2 pr-4 font-medium">Invoice</th>
@@ -720,7 +720,7 @@ export default function InvoicesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <div className="mt-4 flex gap-2">
             <Button
               type="button"
